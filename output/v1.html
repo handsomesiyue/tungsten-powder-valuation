@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>钨粉估值分析</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #f0f2f5;
+      --surface: #ffffff;
+      --primary: #2d6a9f;
+      --primary-dark: #1e4d73;
+      --primary-light: #e8f0f8;
+      --accent: #e67e22;
+      --accent-light: #fef3e8;
+      --text: #1a1a2e;
+      --text-muted: #6b7280;
+      --text-light: #9ca3af;
+      --border: #e5e7eb;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+      --shadow-md: 0 4px 12px rgba(0,0,0,0.08);
+    }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    a { color: var(--primary); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* ===== Sticky Valuation Section ===== */
+    #valuation {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow-md);
+    }
+    #valuation .inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px 24px;
+    }
+    #valuation .header {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    #valuation .header h1 {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--primary-dark);
+      letter-spacing: -0.3px;
+    }
+    #valuation .header .badge {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--accent-light);
+      padding: 2px 10px;
+      border-radius: 99px;
+      letter-spacing: 0.3px;
+    }
+    #valuation .header .sub {
+      margin-left: auto;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .valuation-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+    .input-panel {
+      background: var(--bg);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+    }
+    .input-panel .row {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+    .input-panel .row:last-child { margin-bottom: 0; }
+    .input-group {
+      flex: 1;
+    }
+    .input-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      letter-spacing: 0.3px;
+    }
+    .input-group input[type="number"] {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .input-group input[type="number"]:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(45,106,159,0.1);
+    }
+    .input-group input[type="range"] {
+      width: 100%;
+      margin-top: 4px;
+      accent-color: var(--primary);
+    }
+    .input-group .range-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-light);
+    }
+    .input-group .input-suffix {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .output-panel {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .output-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+    .output-card .label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .output-card .value {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+    .output-card .value .unit {
+      font-size: 14px;
+      font-weight: 400;
+      color: var(--text-muted);
+      margin-left: 4px;
+    }
+    .output-card .desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+    .output-card .range-bar {
+      margin-top: 8px;
+      height: 6px;
+      border-radius: 3px;
+      background: var(--border);
+      position: relative;
+      overflow: hidden;
+    }
+    .output-card .range-bar .fill {
+      height: 100%;
+      border-radius: 3px;
+      background: linear-gradient(90deg, var(--primary), var(--accent));
+    }
+    .output-card.method-cost { border-left: 3px solid var(--primary); }
+    .output-card.method-cost .value { color: var(--primary); }
+    .output-card.method-market { border-left: 3px solid var(--accent); }
+    .output-card.method-market .value { color: var(--accent); }
+    .output-card.method-consolidated { border-left: 3px solid var(--success); grid-column: 1 / -1; }
+    .output-card.method-consolidated .value { color: var(--success); }
+    .output-card.method-consolidated .value { font-size: 32px; }
+
+    /* ===== Main Content ===== */
+    main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    section { margin-bottom: 40px; }
+    section:last-child { margin-bottom: 0; }
+    .section-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .section-title .num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    /* Key Metrics */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+    .metric-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+      transition: transform 0.15s;
+    }
+    .metric-card:hover { transform: translateY(-2px); }
+    .metric-card .num {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+    .metric-card .label {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .metric-card .footnote {
+      font-size: 11px;
+      color: var(--text-light);
+      margin-top: 2px;
+    }
+
+    /* Charts */
+    .chart-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .chart-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+    .chart-card.full { grid-column: 1 / -1; }
+    .chart-card h3 {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 12px;
+    }
+    .chart-card .chart-wrap {
+      position: relative;
+      height: 320px;
+    }
+    .chart-card .chart-wrap.tall { height: 400px; }
+
+    /* Map */
+    #map {
+      height: 420px;
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 20px 0;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-light);
+    }
+    footer p { margin-bottom: 4px; }
+    footer p:last-child { margin-bottom: 0; }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .valuation-grid { grid-template-columns: 1fr; }
+      .output-panel { grid-template-columns: 1fr; }
+      .output-card.method-consolidated { grid-column: 1; }
+      .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+      .chart-grid { grid-template-columns: 1fr; }
+      .chart-card.full { grid-column: 1; }
+      #valuation .header .sub { display: none; }
+    }
+    @media (max-width: 500px) {
+      .metrics-grid { grid-template-columns: 1fr; }
+      #valuation .inner { padding: 12px 16px; }
+      .input-panel .row { flex-direction: column; gap: 8px; }
+      main { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ===== Sticky Valuation Section ===== -->
+<section id="valuation">
+  <div class="inner">
+    <div class="header">
+      <h1>钨粉估值分析</h1>
+      <span class="badge">实时测算</span>
+      <span class="sub">基于 APT 市场价 · 双模型交叉验证</span>
+    </div>
+    <div class="valuation-grid">
+      <!-- Left: Inputs -->
+      <div class="input-panel">
+        <div class="row">
+          <div class="input-group">
+            <label for="aptPrice">APT 价格</label>
+            <input type="number" id="aptPrice" value="20.5" step="0.1">
+            <div class="input-suffix">万元 / 吨</div>
+          </div>
+          <div class="input-group">
+            <label for="procFee">加工费</label>
+            <input type="number" id="procFee" value="35" step="1">
+            <div class="input-suffix">元 / 公斤</div>
+          </div>
+        </div>
+        <div class="row">
+          <div class="input-group">
+            <label for="margin">毛利率 <span id="marginVal">18</span>%</label>
+            <input type="range" id="margin" min="5" max="35" value="18" step="0.5">
+            <div class="range-labels"><span>5%</span><span>35%</span></div>
+          </div>
+          <div class="input-group">
+            <label>比价系数</label>
+            <div style="display:flex;gap:8px;align-items:center">
+              <input type="number" id="ratioLow" value="1.15" step="0.01" style="width:80px;padding:8px 8px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--surface);outline:none;text-align:center">
+              <span style="color:var(--text-light);font-size:13px">~</span>
+              <input type="number" id="ratioHigh" value="1.38" step="0.01" style="width:80px;padding:8px 8px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--surface);outline:none;text-align:center">
+            </div>
+            <div class="input-suffix">APT / 钨粉历史比价区间</div>
+          </div>
+        </div>
+      </div>
+      <!-- Right: Outputs -->
+      <div class="output-panel">
+        <div class="output-card method-cost">
+          <div class="label">成本加成法</div>
+          <div class="value"><span id="costResult">248</span><span class="unit">元 / kg</span></div>
+          <div class="desc">APT成本 + 加工费 + 毛利</div>
+          <div class="range-bar"><div class="fill" id="costBar" style="width:60%"></div></div>
+        </div>
+        <div class="output-card method-market">
+          <div class="label">市场比价法</div>
+          <div class="value"><span id="marketResult">236 ~ 283</span><span class="unit">元 / kg</span></div>
+          <div class="desc">基于历史 APT/钨粉比价</div>
+          <div class="range-bar"><div class="fill" id="marketBar" style="width:65%"></div></div>
+        </div>
+        <div class="output-card method-consolidated">
+          <div class="label">综合估值区间</div>
+          <div class="value"><span id="consolidatedResult">236 ~ 283</span><span class="unit">元 / kg</span></div>
+          <div class="desc">两个模型交集范围 · 置信度高</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Main Content ===== -->
+<main>
+
+  <!-- Key Metrics -->
+  <section>
+    <div class="section-title"><span class="num">1</span> 市场关键指标</div>
+    <div class="metrics-grid">
+      <div class="metric-card">
+        <div class="num">20.5</div>
+        <div class="label">APT 当前价格</div>
+        <div class="footnote">万元 / 吨 · 2026年5月</div>
+      </div>
+      <div class="metric-card">
+        <div class="num">82%</div>
+        <div class="label">中国产量占比</div>
+        <div class="footnote">全球约 8 万吨 / 年</div>
+      </div>
+      <div class="metric-card">
+        <div class="num">51%</div>
+        <div class="label">中国储量占比</div>
+        <div class="footnote">约 190 万吨钨金属</div>
+      </div>
+      <div class="metric-card">
+        <div class="num">55~60%</div>
+        <div class="label">下游硬质合金占比</div>
+        <div class="footnote">钨最大消费领域</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Price Trend -->
+  <section>
+    <div class="section-title"><span class="num">2</span> APT 价格走势</div>
+    <div class="chart-card full">
+      <div class="chart-wrap tall">
+        <canvas id="priceChart"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <!-- Supply & Demand + Competition -->
+  <section>
+    <div class="section-title"><span class="num">3</span> 市场结构</div>
+    <div class="chart-grid">
+      <div class="chart-card">
+        <h3>全球储量分布</h3>
+        <div class="chart-wrap">
+          <canvas id="reservesChart"></canvas>
+        </div>
+      </div>
+      <div class="chart-card">
+        <h3>各国年产量</h3>
+        <div class="chart-wrap">
+          <canvas id="productionChart"></canvas>
+        </div>
+      </div>
+      <div class="chart-card">
+        <h3>下游需求结构</h3>
+        <div class="chart-wrap">
+          <canvas id="demandChart"></canvas>
+        </div>
+      </div>
+      <div class="chart-card">
+        <h3>主要钨粉企业市场份额</h3>
+        <div class="chart-wrap">
+          <canvas id="competitionChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Map -->
+  <section>
+    <div class="section-title"><span class="num">4</span> 全球主要钨矿分布</div>
+    <div class="chart-card full">
+      <div id="map"></div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <p>数据来源：USGS Mineral Commodity Summaries (2024-2025)、BGS、ITIA、各公司年报</p>
+  <p>最后更新：2026年5月 · 钨粉估值分析平台 · 仅供参考，不构成投资建议</p>
+</footer>
+
+<script>
+// ============================================================
+// Valuation Calculator
+// ============================================================
+function calcValuation() {
+  const aptPrice = parseFloat(document.getElementById('aptPrice').value) || 0;
+  const procFee = parseFloat(document.getElementById('procFee').value) || 0;
+  const margin = parseFloat(document.getElementById('margin').value) || 0;
+  const ratioLow = parseFloat(document.getElementById('ratioLow').value) || 0;
+  const ratioHigh = parseFloat(document.getElementById('ratioHigh').value) || 0;
+
+  // Model 1: Cost-Plus
+  // APT (万元/吨) → cost per kg of tungsten powder
+  // ~1 ton APT yields ~0.72 ton tungsten powder
+  const aptCostPerKg = aptPrice * 10000 / 720;  // 1 ton APT → ~720 kg W powder
+  const costPrice = (aptCostPerKg + procFee) * (1 + margin / 100);
+
+  // Model 2: Market Comparison (APT price * historical ratio)
+  // APT 万元/吨 → 元/kg: ×10
+  const aptPerKg = aptPrice * 10;
+  const marketLow = aptPerKg * ratioLow;
+  const marketHigh = aptPerKg * ratioHigh;
+
+  // Consolidated: intersection of ranges
+  const conLow = Math.max(costPrice, marketLow);
+  const conHigh = Math.min(costPrice, marketHigh);
+  const valid = conLow <= conHigh;
+
+  // Update DOM
+  document.getElementById('costResult').textContent = Math.round(costPrice);
+  document.getElementById('marketResult').textContent = `${Math.round(marketLow)} ~ ${Math.round(marketHigh)}`;
+
+  if (valid) {
+    document.getElementById('consolidatedResult').textContent = `${Math.round(conLow)} ~ ${Math.round(conHigh)}`;
+    document.querySelector('.method-consolidated .desc').textContent = '两个模型交集范围 · 置信度高';
+  } else {
+    const avgLow = Math.round((costPrice + marketLow) / 2);
+    const avgHigh = Math.round((costPrice + marketHigh) / 2);
+    document.getElementById('consolidatedResult').textContent = `${Math.min(avgLow, avgHigh)} ~ ${Math.max(avgLow, avgHigh)}`;
+    document.querySelector('.method-consolidated .desc').textContent = '加权平均估值（模型分歧较大）';
+  }
+
+  // Range bars (relative to 0-500 range)
+  const pct = val => Math.min(100, Math.max(2, val / 500 * 100));
+  document.getElementById('costBar').style.width = pct(costPrice) + '%';
+  document.getElementById('marketBar').style.width = pct((marketLow + marketHigh) / 2) + '%';
+}
+
+const inputs = document.querySelectorAll('#valuation input');
+inputs.forEach(el => {
+  el.addEventListener('input', function() {
+    if (this.id === 'margin') {
+      document.getElementById('marginVal').textContent = this.value;
+    }
+    calcValuation();
+  });
+});
+calcValuation();
+
+// ============================================================
+// Charts
+// ============================================================
+Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
+Chart.defaults.color = '#6b7280';
+Chart.register(ChartDataLabels);
+
+const chartOpts = { responsive: true, maintainAspectRatio: false };
+const colorBlue = '#2d6a9f';
+const colorOrange = '#e67e22';
+const colors = [colorBlue, '#4a90c4', '#6bb3e0', colorOrange, '#f39c12', '#27ae60', '#8e44ad', '#bdc3c7'];
+
+// Price Chart
+new Chart(document.getElementById('priceChart'), {
+  type: 'line',
+  data: {
+    labels: ['2010','2011','2015','2016','2018','2019','2020','2021','2022','2023','2024'],
+    datasets: [{
+      label: 'APT 价格（美元/吨度）',
+      data: [350,400,150,180,250,300,200,250,280,350,380],
+      borderColor: colorBlue,
+      backgroundColor: 'rgba(45,106,159,0.08)',
+      borderWidth: 2.5,
+      fill: true,
+      tension: 0.4,
+      pointRadius: 3,
+      pointBackgroundColor: colorBlue
+    }]
+  },
+  options: { ...chartOpts,
+    plugins: { legend: { display: false }, datalabels: { display: false } },
+    scales: { y: { beginAtZero: false, title: { display: true, text: '美元 / 吨度' } } }
+  }
+});
+
+// Reserves Pie
+new Chart(document.getElementById('reservesChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['中国', '俄罗斯', '澳大利亚', '巴西', '玻利维亚', '越南', '其他国家'],
+    datasets: [{
+      data: [51, 6.7, 3.5, 1.7, 0.7, 0.7, 35],
+      backgroundColor: [colorBlue, '#4a90c4', '#6bb3e0', colorOrange, '#f39c12', '#e74c3c', '#bdc3c7'],
+      borderWidth: 0
+    }]
+  },
+  options: { ...chartOpts,
+    cutout: '55%',
+    plugins: {
+      legend: { position: 'bottom', labels: { padding: 12, font: { size: 11 } } },
+      datalabels: {
+        color: '#fff', font: { weight: 'bold', size: 11 },
+        formatter: v => v + '%'
+      }
+    }
+  }
+});
+
+// Production Bar
+new Chart(document.getElementById('productionChart'), {
+  type: 'bar',
+  data: {
+    labels: ['中国', '越南', '俄罗斯', '玻利维亚', '卢旺达', '布隆迪', '奥地利', '葡萄牙', '巴西'],
+    datasets: [{
+      label: '年产量（万吨）',
+      data: [6.5, 4.8, 2.8, 1.4, 1.1, 0.9, 0.8, 0.7, 0.6],
+      backgroundColor: [colorBlue, '#4a90c4', '#6bb3e0', colorOrange, '#f39c12', '#e74c3c', '#27ae60', '#8e44ad', '#bdc3c7'],
+      borderRadius: 4
+    }]
+  },
+  options: { ...chartOpts,
+    plugins: { legend: { display: false }, datalabels: { display: false } },
+    scales: { y: { beginAtZero: true, title: { display: true, text: '万吨' } } }
+  }
+});
+
+// Demand Doughnut
+new Chart(document.getElementById('demandChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['硬质合金', '特种钢和合金', '钨化学品', '钨金属制品', '其他'],
+    datasets: [{
+      data: [58, 18, 12, 8, 4],
+      backgroundColor: [colorBlue, '#4a90c4', colorOrange, '#f39c12', '#bdc3c7'],
+      borderWidth: 0
+    }]
+  },
+  options: { ...chartOpts,
+    cutout: '55%',
+    plugins: {
+      legend: { position: 'bottom', labels: { padding: 12, font: { size: 11 } } },
+      datalabels: {
+        color: '#fff', font: { weight: 'bold', size: 11 },
+        formatter: v => v + '%'
+      }
+    }
+  }
+});
+
+// Competition Chart (Tungsten Powder Producers)
+new Chart(document.getElementById('competitionChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['厦门钨业', '章源钨业', '中钨高新', '江钨集团', '株洲硬质合金', '其他'],
+    datasets: [{
+      data: [28, 18, 15, 12, 10, 17],
+      backgroundColor: [colorBlue, '#4a90c4', '#6bb3e0', colorOrange, '#f39c12', '#bdc3c7'],
+      borderWidth: 0
+    }]
+  },
+  options: { ...chartOpts,
+    cutout: '55%',
+    plugins: {
+      legend: { position: 'bottom', labels: { padding: 12, font: { size: 11 } } },
+      datalabels: {
+        color: '#fff', font: { weight: 'bold', size: 11 },
+        formatter: v => v + '%'
+      }
+    }
+  }
+});
+
+// ============================================================
+// Map
+// ============================================================
+const map = L.map('map').setView([30, 0], 2);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+const mines = [
+  { name: '大湖塘钨矿', coords: [29.7, 115.8], country: '中国', size: '大型' },
+  { name: '朱溪钨矿', coords: [29.2, 117.8], country: '中国', size: '超大型' },
+  { name: 'Nui Phao', coords: [21.5, 105.8], country: '越南', size: '大型' },
+  { name: 'Mittersill', coords: [47.2, 12.8], country: '奥地利', size: '中型' },
+  { name: 'Panasqueira', coords: [40.2, -7.8], country: '葡萄牙', size: '中型' },
+  { name: 'Hemerdon', coords: [50.5, -4.0], country: '英国', size: '维护中' },
+  { name: 'Sangdong', coords: [37.3, 128.9], country: '韩国', size: '开发中' }
+];
+
+mines.forEach(m => {
+  const color = m.country === '中国' ? colorBlue : m.size === '大型' ? '#4a90c4' : colorOrange;
+  const radius = m.size === '超大型' ? 12 : m.size === '大型' ? 10 : m.size === '中型' ? 8 : 6;
+  const marker = L.circleMarker(m.coords, {
+    radius, fillColor: color, color: '#fff', weight: 2, opacity: 1, fillOpacity: 0.8
+  }).addTo(map);
+  marker.bindPopup(`<strong>${m.name}</strong><br>国家: ${m.country}<br>规模: ${m.size}`);
+});
+
+const legend = L.control({ position: 'bottomright' });
+legend.onAdd = function() {
+  const div = L.DomUtil.create('div', '');
+  div.style.cssText = 'background:white;padding:10px;border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,0.15);font-size:12px';
+  div.innerHTML = `
+    <div style="font-weight:600;margin-bottom:6px">钨矿规模</div>
+    <div><span style="display:inline-block;width:10px;height:10px;background:${colorBlue};border-radius:50%;margin-right:6px"></span>中国矿山</div>
+    <div><span style="display:inline-block;width:10px;height:10px;background:#4a90c4;border-radius:50%;margin-right:6px"></span>大型矿山</div>
+    <div><span style="display:inline-block;width:10px;height:10px;background:${colorOrange};border-radius:50%;margin-right:6px"></span>其他矿山</div>
+  `;
+  return div;
+};
+legend.addTo(map);
+
+// Fix sizing for sticky header layout
+setTimeout(() => map.invalidateSize(), 100);
+</script>
+
+</body>
+</html>

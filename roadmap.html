@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>网站开发路线图 — 从零开始做网站</title>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #121214;
+    --surface: #1e1e21;
+    --surface-hover: #28282c;
+    --surface-active: #333338;
+    --border: #333338;
+    --text: #e8eaed;
+    --text-secondary: #9aa0a6;
+    --text-muted: #636970;
+    --accent: #8ab4f8;
+    --accent-dim: #4a6fa5;
+    --accent-bg: rgba(138, 180, 248, 0.08);
+    --green: #81c995;
+    --yellow: #fdd663;
+    --red: #f28b82;
+    --radius: 16px;
+    --radius-sm: 10px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --phase-colors: #8ab4f8, #81c995, #fdd663, #f28b82, #c58af9, #78d9ec, #ff8bcb, #aecbfa;
+  }
+
+  html { height: 100%; }
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ===== Header ===== */
+  header {
+    flex-shrink: 0;
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    z-index: 10;
+  }
+  header .logo {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--accent);
+    letter-spacing: -0.3px;
+    white-space: nowrap;
+  }
+  header .nav-links {
+    display: flex;
+    gap: 4px;
+    margin-left: 8px;
+  }
+  header .nav-links a {
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 13px;
+    padding: 6px 12px;
+    border-radius: 99px;
+    transition: background 0.15s, color 0.15s;
+  }
+  header .nav-links a:hover { background: var(--surface-hover); color: var(--text); }
+  header .nav-links a.active { background: var(--accent-bg); color: var(--accent); }
+
+  /* Search bar */
+  .search-wrap {
+    position: relative;
+    margin-left: auto;
+    min-width: 280px;
+  }
+  .search-wrap input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    padding: 10px 40px 10px 16px;
+    color: var(--text);
+    font-size: 14px;
+    font-family: var(--font);
+    outline: none;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .search-wrap input:focus {
+    border-color: var(--accent);
+    background: var(--surface-hover);
+  }
+  .search-wrap input::placeholder { color: var(--text-muted); }
+  .search-wrap .clear-btn {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 16px;
+    padding: 2px;
+    display: none;
+  }
+  .search-wrap .clear-btn.visible { display: block; }
+  .search-wrap .clear-btn:hover { color: var(--text); }
+  .search-count {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-left: 8px;
+    white-space: nowrap;
+  }
+
+  /* ===== Main Layout ===== */
+  .main-container {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+
+  /* ===== Mind Map Area ===== */
+  .mindmap-area {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    cursor: grab;
+    min-width: 0;
+  }
+  .mindmap-area:active { cursor: grabbing; }
+  .mindmap-area.dragging { cursor: grabbing; }
+  .mindmap-svg { width: 100%; height: 100%; display: block; }
+
+  /* Node styling */
+  .node-rect {
+    fill: var(--surface);
+    stroke: var(--border);
+    stroke-width: 1.5;
+    rx: 8;
+    ry: 8;
+    transition: fill 0.2s, stroke 0.2s;
+    cursor: pointer;
+  }
+  .node-rect:hover {
+    fill: var(--surface-hover);
+    stroke: var(--accent-dim);
+  }
+  .node-rect.root {
+    fill: var(--accent-bg);
+    stroke: var(--accent-dim);
+  }
+  .node-rect.matched {
+    stroke: var(--accent) !important;
+    stroke-width: 2.5 !important;
+    filter: drop-shadow(0 0 6px rgba(138, 180, 248, 0.3));
+  }
+  .node-rect.dimmed { opacity: 0.25; }
+  .node-rect.selected {
+    fill: var(--accent-bg) !important;
+    stroke: var(--accent) !important;
+    stroke-width: 2.5 !important;
+  }
+
+  .node-label {
+    fill: var(--text);
+    font-size: 13px;
+    font-weight: 500;
+    pointer-events: none;
+  }
+  .node-label.root-label { font-size: 15px; font-weight: 600; fill: var(--accent); }
+  .node-label.dimmed { opacity: 0.25; }
+  .node-label.matched { fill: var(--accent); font-weight: 600; }
+  .node-label.selected { fill: var(--accent); font-weight: 600; }
+
+  .node-subtitle {
+    fill: var(--text-muted);
+    font-size: 10px;
+    pointer-events: none;
+  }
+
+  .link-line {
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 1.5;
+    transition: stroke 0.2s;
+  }
+  .link-line.dimmed { opacity: 0.15; }
+  .link-line.matched { stroke: var(--accent); stroke-width: 2; opacity: 0.6; }
+
+  .phase-indicator {
+    fill: var(--surface);
+    stroke-width: 1.5;
+    rx: 4;
+    ry: 4;
+  }
+
+  .controls {
+    position: absolute;
+    bottom: 16px;
+    right: 16px;
+    display: flex;
+    gap: 4px;
+    z-index: 5;
+  }
+  .controls button {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s;
+  }
+  .controls button:hover { background: var(--surface-hover); color: var(--text); }
+  .hint-text {
+    position: absolute;
+    bottom: 20px;
+    left: 20px;
+    font-size: 11px;
+    color: var(--text-muted);
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  /* ===== Detail Panel ===== */
+  .detail-panel {
+    width: 380px;
+    flex-shrink: 0;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    transition: transform 0.3s ease;
+  }
+  .detail-panel.collapsed { transform: translateX(100%); width: 0; overflow: hidden; }
+
+  .detail-empty {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    font-size: 14px;
+    text-align: center;
+    padding: 40px;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .detail-empty .icon { font-size: 40px; opacity: 0.4; }
+
+  .detail-content { padding: 20px; display: none; }
+  .detail-content.active { display: block; }
+
+  .detail-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+  .detail-header h2 {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.3;
+  }
+  .detail-header .close-btn {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 20px;
+    padding: 4px;
+    line-height: 1;
+  }
+  .detail-header .close-btn:hover { color: var(--text); }
+  .detail-phase {
+    font-size: 11px;
+    font-weight: 500;
+    padding: 3px 10px;
+    border-radius: 99px;
+    display: inline-block;
+    margin-bottom: 12px;
+  }
+
+  .detail-section {
+    margin-bottom: 20px;
+  }
+  .detail-section h3 {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .detail-section h3 .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .detail-section ul {
+    list-style: none;
+    padding: 0;
+  }
+  .detail-section li {
+    font-size: 13px;
+    color: var(--text-secondary);
+    padding: 6px 0 6px 16px;
+    position: relative;
+    line-height: 1.5;
+    border-bottom: 1px solid var(--border);
+  }
+  .detail-section li:last-child { border-bottom: none; }
+  .detail-section li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 12px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--border);
+  }
+
+  .detail-keywords {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .detail-keywords span {
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 99px;
+    background: var(--surface-hover);
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .detail-keywords span:hover { background: var(--accent-bg); color: var(--accent); }
+
+  .detail-children {
+    margin-top: 16px;
+  }
+  .detail-children h3 { margin-bottom: 8px; }
+  .detail-children .child-tag {
+    display: inline-block;
+    font-size: 12px;
+    padding: 5px 12px;
+    border-radius: 99px;
+    background: var(--surface-hover);
+    color: var(--text-secondary);
+    margin: 0 6px 6px 0;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .detail-children .child-tag:hover { background: var(--accent-bg); color: var(--accent); }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--surface-active);
+    color: var(--text);
+    padding: 10px 20px;
+    border-radius: 99px;
+    font-size: 13px;
+    z-index: 100;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  .toast.show { opacity: 1; }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .detail-panel {
+      position: fixed;
+      right: 0;
+      top: 0;
+      height: 100vh;
+      z-index: 20;
+      box-shadow: -4px 0 20px rgba(0,0,0,0.3);
+    }
+    .detail-panel.collapsed { transform: translateX(105%); width: 85vw; }
+    header { padding: 12px 16px; }
+    header .nav-links { display: none; }
+    .search-wrap { min-width: 0; flex: 1; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">&#9670; 网站开发路线图</div>
+  <div class="nav-links">
+    <a href="#" class="active" onclick="zoomFit()">导图模式</a>
+    <a href="#" onclick="toggleListView()">列表模式</a>
+  </div>
+  <div class="search-wrap">
+    <input type="text" id="searchInput" placeholder="搜索关键词（如：部署、数据库、HTML）..." oninput="handleSearch()">
+    <button class="clear-btn" id="clearBtn" onclick="clearSearch()">&times;</button>
+  </div>
+  <span class="search-count" id="searchCount"></span>
+</header>
+
+<div class="main-container">
+  <div class="mindmap-area" id="mindmapArea">
+    <svg class="mindmap-svg" id="mindmapSvg"></svg>
+    <span class="hint-text">拖拽平移 · 滚轮缩放 · 点击节点查看详情 · 双击展开/折叠</span>
+    <div class="controls">
+      <button onclick="zoomIn()" title="放大">+</button>
+      <button onclick="zoomOut()" title="缩小">&minus;</button>
+      <button onclick="zoomFit()" title="适应画面">&#9744;</button>
+    </div>
+  </div>
+
+  <aside class="detail-panel" id="detailPanel">
+    <div class="detail-empty" id="detailEmpty">
+      <span class="icon">&#9670;</span>
+      点击导图节点<br>查看详细内容
+    </div>
+    <div class="detail-content" id="detailContent"></div>
+  </aside>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ==================== DATA ====================
+const roadmapData = {
+  id: 'root',
+  title: '从零开始做网站',
+  subtitle: '网站开发完整流程指南',
+  phase: 0,
+  children: [
+    {
+      id: 'p1', title: '1. 需求分析', phase: 1, keywords: ['需求', '目标', '用户', '功能', '竞品', '调研', '可行性'],
+      whatToKnow: [
+        '网站要解决什么问题？目标用户是谁？',
+        'MVP（最小可行产品）的概念：先做核心功能',
+        '竞品分析的方法：功能对比、用户评价、市场定位',
+        '技术可行性与资源评估'
+      ],
+      whatToDo: [
+        '撰写一页纸的产品需求文档（PRD）',
+        '列出核心功能清单，标注优先级（P0/P1/P2）',
+        '调研 2-3 个竞品，记录其优缺点',
+        '评估预算和开发周期'
+      ],
+      whatToWatch: [
+        '不要一开始就想做所有功能——先做最核心的 20%',
+        '避免需求不断膨胀（Scope Creep），定好范围后锁定',
+        '目标用户要具体，不要"所有人都是我的用户"'
+      ],
+      children: [
+        { id: 'p1-1', title: '明确网站目标', phase: 1, keywords: ['目标','定位','场景'], whatToKnow: ['明确网站的核心价值主张','区分"我想要"和"用户需要"'], whatToDo: ['写一句话描述网站价值','定义成功指标（流量/转化率/活跃度）'], whatToWatch: ['目标要可量化，不能模糊'] },
+        { id: 'p1-2', title: '用户画像分析', phase: 1, keywords: ['用户','画像','Persona'], whatToKnow: ['用户画像（Persona）的构建方法','用户场景与痛点分析'], whatToDo: ['创建 2-3 个典型用户画像','画出用户的核心使用场景'], whatToWatch: ['基于真实调研，不要凭空想象'] },
+        { id: 'p1-3', title: '功能清单梳理', phase: 1, keywords: ['功能','清单','优先级','MVP'], whatToKnow: ['P0/P1/P2 优先级分类方法','MVP vs 完整版的功能差异'], whatToDo: ['用表格列出所有功能并排优先级','明确 V1.0 只做 P0 功能'], whatToWatch: ['不要堆砌功能，每个功能要回答"用户为什么需要它"'] },
+        { id: 'p1-4', title: '竞品调研', phase: 1, keywords: ['竞品','调研','分析','对比'], whatToKnow: ['直接竞品 vs 间接竞品的区别','SWOT 分析框架'], whatToDo: ['找 3 个竞品，记录其核心功能和用户反馈','总结竞品的优劣势和改进机会'], whatToWatch: ['不要照抄竞品，要找到差异化切入点'] }
+      ]
+    },
+    {
+      id: 'p2', title: '2. 产品设计', phase: 2, keywords: ['设计','原型','交互','UI','信息架构','线框图'],
+      whatToKnow: [
+        '信息架构：页面层级、导航结构',
+        '用户流程（User Flow）：核心任务的完整操作路径',
+        '线框图 vs 高保真原型的区别和适用场景',
+        '设计系统的基础概念（颜色/字体/间距/组件）'
+      ],
+      whatToDo: [
+        '绘制网站地图（Sitemap），梳理所有页面和层级关系',
+        '画出 3-5 个核心用户流程图',
+        '用 Figma/Sketch/纸笔 绘制关键页面线框图',
+        '确定主色调、字体、间距体系'
+      ],
+      whatToWatch: [
+        '先画流程图再画线框图，不要跳过流程直接做视觉',
+        '设计遵循"少即是多"，减少用户认知负担',
+        '移动端优先设计，不要先做桌面版再适配'
+      ],
+      children: [
+        { id: 'p2-1', title: '信息架构 (IA)', phase: 2, keywords: ['信息架构','导航','层级'], whatToKnow: ['页面层级不超过 3 层的原则','导航模式：顶部导航/侧边栏/面包屑'], whatToDo: ['画出 Sitemap 网站地图','确定一级和二级导航结构'], whatToWatch: ['导航不要超过 7 个一级菜单'] },
+        { id: 'p2-2', title: '用户流程设计', phase: 2, keywords: ['流程','User Flow','交互'], whatToKnow: ['用户流程图的基本元素（起点/操作/判断/终点）','Happy Path vs 异常路径'], whatToDo: ['画出注册/登录/核心操作的完整流程','标注每个步骤的异常情况和处理方式'], whatToWatch: ['不要只考虑正常流程，异常流程同样重要'] },
+        { id: 'p2-3', title: '线框图绘制', phase: 2, keywords: ['线框图','原型','Wireframe','Figma'], whatToKnow: ['低保真 vs 高保真原型的区别','Figma/Sketch 等工具的基础操作'], whatToDo: ['绘制所有核心页面的线框图','做一份可点击的交互原型'], whatToWatch: ['线框图阶段不考虑视觉美化，聚焦布局和交互'] },
+        { id: 'p2-4', title: 'UI 视觉设计', phase: 2, keywords: ['UI','视觉','配色','字体','间距'], whatToKnow: ['色彩理论：主色/辅助色/中性色','字体层级：标题/正文/辅助文字','8px 网格间距系统'], whatToDo: ['确定设计规范：色板、字体、间距、圆角','设计 3-5 个核心页面的高保真视觉稿'], whatToWatch: ['保持视觉一致性，同一元素在不同页面应相同'] }
+      ]
+    },
+    {
+      id: 'p3', title: '3. 技术选型', phase: 3, keywords: ['技术','选型','框架','语言','数据库','部署','架构'],
+      whatToKnow: [
+        '前端基础三件套（HTML/CSS/JavaScript）不可或缺',
+        '前端框架（React/Vue/Svelte）的选择依据',
+        '后端语言（Node.js/Python/Go/Java）适用场景',
+        '数据库类型（关系型 vs NoSQL）的选择标准',
+        '部署方案：传统服务器 vs Serverless vs PaaS'
+      ],
+      whatToDo: [
+        '根据项目需求列出技术栈候选方案',
+        '对比各方案的优缺点、学习成本、社区活跃度',
+        '确定前端+后端+数据库+部署的完整技术栈',
+        '搭建本地开发环境'
+      ],
+      whatToWatch: [
+        '不要追求新技术，选择你或团队最熟悉的',
+        '简单项目不需要微服务/分布式——单体架构够用',
+        '数据库选型看数据结构：结构化用 SQL，非结构化用 NoSQL'
+      ],
+      children: [
+        { id: 'p3-1', title: '前端技术栈', phase: 3, keywords: ['前端','React','Vue','HTML','CSS','JavaScript'], whatToKnow: ['原生 HTML/CSS/JS 是基础','React/Vue/Svelte 框架对比','构建工具：Vite/Webpack'], whatToDo: ['选择前端框架和 UI 库','配置项目脚手架和构建工具'], whatToWatch: ['先学基础再学框架，不要跳过 HTML/CSS/JS'] },
+        { id: 'p3-2', title: '后端技术栈', phase: 3, keywords: ['后端','Node.js','Python','API','服务端'], whatToKnow: ['主流后端方案：Node.js/Python(Flask/Django)/Go','RESTful API vs GraphQL'], whatToDo: ['选择后端语言和框架','设计 API 接口规范'], whatToWatch: ['简单网站可以用 BaaS（Firebase/Supabase）替代自建后端'] },
+        { id: 'p3-3', title: '数据库选型', phase: 3, keywords: ['数据库','MySQL','PostgreSQL','MongoDB','SQL','NoSQL'], whatToKnow: ['关系型：MySQL/PostgreSQL/SQLite','NoSQL：MongoDB/Redis','ORM vs 原生 SQL'], whatToDo: ['分析数据结构，选择合适数据库','设计核心数据表/集合'], whatToWatch: ['小型项目 SQLite 足够，不需要装 MySQL'] },
+        { id: 'p3-4', title: '部署方案选择', phase: 3, keywords: ['部署','服务器','云服务','Vercel','Netlify','Docker'], whatToKnow: ['静态网站 vs 动态网站部署区别','PaaS：Vercel/Netlify/Railway','VPS：阿里云/腾讯云/AWS'], whatToDo: ['选择部署方案并注册账号','配置域名和 DNS'], whatToWatch: ['静态网站优先用 Vercel/Netlify（免费+自动部署）'] }
+      ]
+    },
+    {
+      id: 'p4', title: '4. 前端开发', phase: 4, keywords: ['前端','HTML','CSS','JavaScript','框架','组件','响应式','API','路由','状态'],
+      whatToKnow: [
+        'HTML 语义化标签、表单、无障碍访问',
+        'CSS 布局（Flexbox/Grid）、响应式设计、CSS 变量',
+        'JavaScript ES6+：变量/函数/异步/模块化',
+        'DOM 操作和事件处理',
+        '前端框架的组件化思维',
+        '状态管理和路由的原理'
+      ],
+      whatToDo: [
+        '搭建项目脚手架，初始化代码仓库',
+        '用 HTML 搭建页面结构，用 CSS 实现设计稿',
+        '用 JavaScript 实现交互逻辑和表单验证',
+        '对接后端 API，处理数据渲染和错误状态',
+        '实现响应式布局，适配手机/平板/桌面',
+        '代码提交到 Git，配置 ESLint/Prettier'
+      ],
+      whatToWatch: [
+        '先做静态页面，确认无误再加交互（渐进增强）',
+        'CSS 命名要有规范（BEM/模块化），避免全局污染',
+        'API 请求要处理 Loading/Empty/Error 三种状态',
+        '图片必须压缩、懒加载，字体使用系统默认'
+      ],
+      children: [
+        { id: 'p4-1', title: 'HTML 页面结构', phase: 4, keywords: ['HTML','语义化','标签','表单','SEO'], whatToKnow: ['语义化标签：header/nav/main/article/footer','表单元素：input/select/textarea/button','SEO 元标签'], whatToDo: ['编写所有页面的 HTML 结构','添加 meta 标签和 SEO 信息'], whatToWatch: ['不要用 div 包一切，善用语义化标签'] },
+        { id: 'p4-2', title: 'CSS 样式实现', phase: 4, keywords: ['CSS','样式','布局','Flexbox','Grid','响应式'], whatToKnow: ['Flexbox 一维布局 vs Grid 二维布局','媒体查询（Media Query）实现响应式','CSS 变量和层级管理'], whatToDo: ['按设计稿实现所有页面样式','实现移动端/平板/桌面三种断点'], whatToWatch: ['避免 !important 和过深的选择器嵌套','优先使用相对单位（rem/em/%）'] },
+        { id: 'p4-3', title: 'JavaScript 交互', phase: 4, keywords: ['JavaScript','JS','事件','DOM','异步','AJAX','fetch'], whatToKnow: ['DOM 操作和事件委托','异步编程：Promise/async-await','fetch API 对接后端'], whatToDo: ['实现表单验证、提交逻辑','对接后端 API 获取/提交数据','处理网络错误和超时'], whatToWatch: ['防止 XSS 攻击（不要直接 innerHTML 用户输入）','做好防抖/节流优化高频事件'] },
+        { id: 'p4-4', title: '组件化与路由', phase: 4, keywords: ['组件','路由','状态管理','SPA'], whatToKnow: ['组件化：可复用 UI 单元的封装','路由：前端页面切换','状态管理：数据在组件间的流动'], whatToDo: ['拆分页面为独立组件','配置前端路由','实现组件间数据传递'], whatToWatch: ['组件不要做得太大或太小——单一职责原则','不需要一上来就用 Redux/Pinia——简单状态用 props'] }
+      ]
+    },
+    {
+      id: 'p5', title: '5. 后端开发', phase: 5, keywords: ['后端','服务端','API','路由','中间件','认证','数据库','CRUD'],
+      whatToKnow: [
+        '路由（Routing）：URL → 处理函数的映射',
+        '中间件（Middleware）的概念和链式调用',
+        '请求/响应（Request/Response）的生命周期',
+        '数据验证和清洗的重要性',
+        '用户认证（Authentication）vs 授权（Authorization）',
+        'RESTful API 设计规范'
+      ],
+      whatToDo: [
+        '搭建后端项目结构',
+        '创建路由和控制器，实现 CRUD 接口',
+        '添加数据验证中间件',
+        '实现用户注册/登录/权限控制',
+        '集成数据库，实现数据持久化',
+        '编写 API 文档'
+      ],
+      whatToWatch: [
+        '永远不要信任前端传来的数据——后端必须验证',
+        '密码必须加密存储（bcrypt），绝不明文存储',
+        '做好错误处理，不要暴露内部错误细节给前端',
+        'API 做好限流（Rate Limiting）防止滥用'
+      ],
+      children: [
+        { id: 'p5-1', title: '路由与控制器', phase: 5, keywords: ['路由','Router','控制器','RESTful'], whatToKnow: ['RESTful：GET/POST/PUT/DELETE 语义','路由参数和查询参数'], whatToDo: ['定义所有 API 路由','编写控制器处理请求'], whatToWatch: ['路由命名要语义化、有规律，不要随心所欲'] },
+        { id: 'p5-2', title: '数据验证与清洗', phase: 5, keywords: ['验证','Validation','清洗','安全','XSS'], whatToKnow: ['服务端验证的必要性（前端验证不可靠）','常见验证：必填/类型/长度/格式'], whatToDo: ['为每个 API 添加输入验证','对用户输入做转义和清洗'], whatToWatch: ['字符串类型的数字也要验证范围','文件上传要验证类型和大小'] },
+        { id: 'p5-3', title: '用户认证系统', phase: 5, keywords: ['认证','登录','注册','JWT','Session','密码'], whatToKnow: ['Session vs JWT 的区别和选型','密码哈希：bcrypt/argon2','OAuth 第三方登录的原理'], whatToDo: ['实现注册/登录/登出接口','实现 JWT 或 Session 认证中间件','添加权限校验'], whatToWatch: ['JWT 不要存敏感信息','设置合理的 Token 过期时间'] },
+        { id: 'p5-4', title: '数据库集成', phase: 5, keywords: ['数据库','ORM','SQL','查询','事务'], whatToKnow: ['ORM 的基本使用（Prisma/TypeORM/SQLAlchemy）','数据库迁移（Migration）','事务的概念和 ACID'], whatToDo: ['配置数据库连接','编写数据模型和迁移脚本','在控制器中操作数据库'], whatToWatch: ['避免 N+1 查询问题','敏感操作要用事务'] }
+      ]
+    },
+    {
+      id: 'p6', title: '6. 数据库设计', phase: 6, keywords: ['数据库','表设计','索引','建模','ER图','性能'],
+      whatToKnow: [
+        'ER 图（实体关系图）的绘制方法',
+        '范式化（Normalization）：1NF/2NF/3NF',
+        '主键、外键、唯一约束',
+        '索引（Index）的原理和使用场景',
+        '慢查询分析和优化方法'
+      ],
+      whatToDo: [
+        '绘制 ER 图，梳理实体和关系',
+        '设计数据表结构，定义字段类型和约束',
+        '创建必要的索引',
+        '准备种子数据（Seed Data）用于开发测试',
+        '进行简单的查询性能测试'
+      ],
+      whatToWatch: [
+        '不要过度范式化——适当冗余可以提升查询性能',
+        '每个表必须有主键',
+        '外键约束重要但会影响写入性能，根据场景选择',
+        '字符串字段不要用 VARCHAR(255) 满天飞——按需设置'
+      ],
+      children: [
+        { id: 'p6-1', title: '数据建模', phase: 6, keywords: ['建模','ER图','实体','关系','范式'], whatToKnow: ['实体/属性/关系的概念','一对多/多对多关系的建表方式','范式化的三个级别'], whatToDo: ['识别系统中的所有实体','绘制 ER 图','确定表结构'], whatToWatch: ['多对多关系要用中间表','字段名要语义化，不要用 a/b/c'] },
+        { id: 'p6-2', title: '索引与优化', phase: 6, keywords: ['索引','查询','性能','优化','慢查询'], whatToKnow: ['B+Tree 索引的原理','什么字段适合建索引','EXPLAIN 查看查询计划'], whatToDo: ['为高频查询字段建索引','分析慢查询并优化','合理使用联合索引'], whatToWatch: ['索引不是越多越好——写操作会变慢','避免在 WHERE 中对字段做函数运算'] },
+        { id: 'p6-3', title: '数据安全', phase: 6, keywords: ['安全','备份','SQL注入','权限'], whatToKnow: ['SQL 注入的原理和防范','数据库权限最小化原则','备份策略'], whatToDo: ['使用参数化查询防止注入','配置定期自动备份','设置数据库用户权限'], whatToWatch: ['绝对不要拼接 SQL 字符串','生产数据库不要开放公网访问'] }
+      ]
+    },
+    {
+      id: 'p7', title: '7. 测试', phase: 7, keywords: ['测试','单元测试','集成测试','E2E','Bug','质量'],
+      whatToKnow: [
+        '测试金字塔：单元测试 > 集成测试 > E2E 测试',
+        '单元测试框架（Jest/Vitest/Pytest）',
+        'E2E 测试工具（Playwright/Cypress）',
+        '测试覆盖率（Coverage）的含义和局限',
+        'Bug 报告的标准格式'
+      ],
+      whatToDo: [
+        '为核心业务逻辑编写单元测试',
+        '编写关键流程的集成测试',
+        '编写 3-5 个核心用户场景的 E2E 测试',
+        '在不同浏览器和设备上做兼容性测试',
+        '建立 Bug 跟踪和修复流程'
+      ],
+      whatToWatch: [
+        '不需要追求 100% 覆盖率——80% 关键路径覆盖即可',
+        '测试要能独立运行，不依赖执行顺序',
+        '先修影响用户的 Bug，再修边缘场景的 Bug'
+      ],
+      children: [
+        { id: 'p7-1', title: '单元测试', phase: 7, keywords: ['单元测试','Unit Test','Jest','覆盖率'], whatToKnow: ['测试框架的 assert/describe/it 基本写法','Mock/Stub 的概念','边界值测试'], whatToDo: ['为核心函数编写单元测试','配置测试覆盖率报告'], whatToWatch: ['测试代码也是代码——保持简洁','不要测试第三方库的功能'] },
+        { id: 'p7-2', title: '集成与 E2E 测试', phase: 7, keywords: ['集成测试','E2E','端到端','Playwright','Cypress'], whatToKnow: ['集成测试验证模块间的协作','E2E 模拟真实用户操作'], whatToDo: ['编写 API 集成测试','编写 3-5 个 E2E 测试场景'], whatToWatch: ['E2E 测试慢且脆弱——只测核心流程','测试环境要和生产环境隔离'] },
+        { id: 'p7-3', title: '兼容性与性能测试', phase: 7, keywords: ['兼容性','浏览器','移动端','性能','Lighthouse'], whatToKnow: ['主流浏览器差异','移动端适配测试','Lighthouse 性能评分'], whatToDo: ['在 Chrome/Safari/Edge 测试','用 Lighthouse 检测性能','修复性能问题'], whatToWatch: ['图片和字体是性能杀手——优先优化','Core Web Vitals 影响 SEO 排名'] }
+      ]
+    },
+    {
+      id: 'p8', title: '8. 部署上线', phase: 8, keywords: ['部署','上线','域名','服务器','SSL','CI/CD','监控','运维'],
+      whatToKnow: [
+        '域名注册和 DNS 解析的原理',
+        'SSL/TLS 证书和 HTTPS 的必要性',
+        'CI/CD 自动部署流水线的概念',
+        '服务器基本运维（日志/监控/备份）',
+        '上线后的监控指标（可用性/响应时间/错误率）'
+      ],
+      whatToDo: [
+        '注册域名，配置 DNS 解析',
+        '申请并配置 SSL 证书（Let\'s Encrypt 免费）',
+        '搭建 CI/CD 自动部署（GitHub Actions）',
+        '部署到生产服务器',
+        '配置监控和告警',
+        '准备上线 Checklist 和回滚方案'
+      ],
+      whatToWatch: [
+        '上线前一定做完整的回归测试',
+        'DNS 修改后需要等待传播（最长 48 小时）',
+        '做好备份和回滚——万一出问题能快速恢复',
+        '正式环境不要用开发配置（debug 模式/测试密钥等）'
+      ],
+      children: [
+        { id: 'p8-1', title: '域名与 DNS', phase: 8, keywords: ['域名','DNS','解析','A记录','CNAME'], whatToKnow: ['域名注册流程','DNS 记录类型：A/CNAME/MX','DNS 传播时间'], whatToDo: ['注册域名','配置 A 记录指向服务器 IP','配置 www 子域名'], whatToWatch: ['域名要选容易记住的','DNS 修改后可用 dig/nslookup 验证'] },
+        { id: 'p8-2', title: 'SSL 与 HTTPS', phase: 8, keywords: ['SSL','HTTPS','证书','Let\'s Encrypt','安全'], whatToKnow: ['HTTPS 加密原理','Let\'s Encrypt 免费证书','证书自动续期'], whatToDo: ['申请 SSL 证书','配置 Nginx/Apache 强制 HTTPS','设置自动续期'], whatToWatch: ['不要让任何页面可以通过 HTTP 访问','证书过期会导致网站无法访问'] },
+        { id: 'p8-3', title: 'CI/CD 部署流水线', phase: 8, keywords: ['CI/CD','自动部署','GitHub Actions','自动化'], whatToKnow: ['CI：自动测试/构建','CD：自动部署到服务器','GitHub Actions 基础配置'], whatToDo: ['配置 .github/workflows','实现 push 自动测试和部署','设置环境变量和密钥'], whatToWatch: ['密钥（API Key/密码）必须用 Secrets，不要硬编码','部署前先跑一遍完整测试'] },
+        { id: 'p8-4', title: '监控与运维', phase: 8, keywords: ['监控','运维','日志','告警','备份','回滚'], whatToKnow: ['日志收集和分析','性能监控指标','告警配置'], whatToDo: ['接入日志服务','配置宕机告警','制定备份和回滚方案'], whatToWatch: ['告警阈值要合理——太多告警等于没告警','定期演练回滚流程'] }
+      ]
+    }
+  ]
+};
+
+// Phase colors
+const phaseColors = [
+  '#636970',
+  '#8ab4f8', '#81c995', '#fdd663', '#f28b82',
+  '#c58af9', '#78d9ec', '#ff8bcb', '#aecbfa'
+];
+const phaseNames = ['根节点','需求分析','产品设计','技术选型','前端开发','后端开发','数据库设计','测试','部署上线'];
+
+function flattenData(node, result = []) {
+  result.push(node);
+  if (node.children) node.children.forEach(c => flattenData(c, result));
+  return result;
+}
+const allNodes = flattenData(roadmapData);
+
+// ==================== D3 Setup ====================
+const svg = d3.select('#mindmapSvg');
+const gRoot = svg.append('g').attr('class', 'zoom-group');
+let currentTransform = d3.zoomIdentity;
+
+const zoom = d3.zoom()
+  .scaleExtent([0.15, 3])
+  .on('zoom', (event) => {
+    currentTransform = event.transform;
+    gRoot.attr('transform', event.transform);
+  });
+
+svg.call(zoom);
+
+let selectedNodeId = null;
+let highlightedNodeIds = new Set();
+let collapsedNodes = new Set();
+
+// Estimate Chinese text width (approx 13px per char at 13px font)
+function textWidth(text, fontSize) {
+  let w = 0;
+  for (const ch of text) {
+    w += /[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/.test(ch) ? fontSize * 1.0 : fontSize * 0.55;
+  }
+  return w + fontSize * 0.5;
+}
+
+function render() {
+  // Build filtered hierarchy, respecting collapse state
+  function filterNode(data) {
+    const copy = { ...data };
+    if (data.children && data.children.length > 0) {
+      const visible = data.children
+        .filter(c => !collapsedNodes.has(data.id))
+        .map(filterNode);
+      copy.children = visible.length > 0 ? visible : undefined;
+      copy._hasChildren = true;
+    }
+    return copy;
+  }
+
+  const filteredData = filterNode(roadmapData);
+  const root = d3.hierarchy(filteredData);
+
+  const treeLayout = d3.tree()
+    .nodeSize([46, 220])
+    .separation((a, b) => (a.parent === b.parent ? 1.3 : 1.8));
+
+  treeLayout(root);
+
+  // Calculate bounds for viewBox
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  root.each(d => { minX = Math.min(minX, d.x); maxX = Math.max(maxX, d.x); minY = Math.min(minY, d.y); maxY = Math.max(maxY, d.y); });
+
+  const pad = 120;
+  const vw = Math.max(1200, maxY - minY + pad * 2);
+  const vh = Math.max(700, maxX - minX + pad * 2);
+  svg.attr('viewBox', `${minY - pad} ${minX - pad} ${vw} ${vh}`);
+
+  gRoot.selectAll('*').remove();
+
+  // --- Links ---
+  gRoot.selectAll('.link')
+    .data(root.links())
+    .join('path')
+    .attr('class', d => {
+      let cls = 'link-line';
+      if (highlightedNodeIds.size > 0) {
+        cls += highlightedNodeIds.has(d.target.data.id) ? ' matched' : ' dimmed';
+      }
+      return cls;
+    })
+    .attr('d', d => {
+      const sw = textWidth(d.source.data.title, 13) + (d.source.data.id === 'root' ? 30 : 22);
+      const tw = textWidth(d.target.data.title, 13) + (d.target.data.id === 'root' ? 30 : 22);
+      const gen = d3.linkHorizontal().x(p => p[0]).y(p => p[1]);
+      return gen({ source: [d.source.y + sw / 2, d.source.x], target: [d.target.y - tw / 2, d.target.x] });
+    });
+
+  // --- Node groups ---
+  const nodeGroups = gRoot.selectAll('.node-group')
+    .data(root.descendants())
+    .join('g')
+    .attr('class', 'node-group')
+    .attr('transform', d => `translate(${d.y},${d.x})`)
+    .style('cursor', 'pointer')
+    .on('click', (event, d) => {
+      event.stopPropagation();
+      selectNode(d.data);
+    })
+    .on('dblclick', (event, d) => {
+      event.stopPropagation();
+      toggleCollapse(d.data);
+    });
+
+  // Rect background
+  nodeGroups.each(function(d) {
+    const g = d3.select(this);
+    const tw = textWidth(d.data.title, 13);
+    const isRoot = d.data.id === 'root';
+    const pw = tw + (isRoot ? 30 : 22);
+    const h = isRoot ? 36 : 30;
+
+    const isSelected = selectedNodeId === d.data.id;
+    const isHighlighted = highlightedNodeIds.size > 0 && highlightedNodeIds.has(d.data.id);
+    const isDimmed = highlightedNodeIds.size > 0 && !highlightedNodeIds.has(d.data.id);
+
+    g.append('rect')
+      .attr('class', 'node-rect' + (isRoot ? ' root' : '') + (isSelected ? ' selected' : '') + (isHighlighted ? ' matched' : '') + (isDimmed ? ' dimmed' : ''))
+      .attr('x', -pw / 2)
+      .attr('y', -h / 2)
+      .attr('width', pw)
+      .attr('height', h)
+      .attr('rx', 8)
+      .attr('ry', 8);
+
+    g.append('text')
+      .attr('class', 'node-label' + (isRoot ? ' root-label' : '') + (isSelected ? ' selected' : '') + (isHighlighted ? ' matched' : '') + (isDimmed ? ' dimmed' : ''))
+      .attr('text-anchor', 'middle')
+      .attr('dy', '0.35em')
+      .style('font-size', isRoot ? '15px' : '13px')
+      .style('font-weight', isRoot ? '600' : '500')
+      .text(d.data.title);
+
+    // Collapse indicator
+    if (d.data._hasChildren) {
+      const isCollapsed = collapsedNodes.has(d.data.id);
+      const ix = pw / 2 + 8;
+      g.append('circle')
+        .attr('r', 7)
+        .attr('cx', ix)
+        .attr('cy', 0)
+        .attr('fill', 'var(--surface)')
+        .attr('stroke', 'var(--border)')
+        .attr('stroke-width', 1.5);
+      g.append('text')
+        .attr('x', ix)
+        .attr('dy', '0.35em')
+        .attr('text-anchor', 'middle')
+        .attr('fill', 'var(--text-muted)')
+        .attr('font-size', '10px')
+        .attr('pointer-events', 'none')
+        .text(isCollapsed ? '+' : '\u2212');
+    }
+
+    // Phase dot (left of node)
+    if (d.data.phase > 0) {
+      g.append('circle')
+        .attr('cx', -pw / 2 - 10)
+        .attr('cy', 0)
+        .attr('r', 4.5)
+        .attr('fill', phaseColors[d.data.phase] || '#636970');
+    }
+  });
+}
+
+// ==================== Interaction ====================
+function selectNode(data) {
+  const original = allNodes.find(n => n.id === data.id) || data;
+  selectedNodeId = data.id;
+  render();
+  showDetail(original);
+}
+
+function toggleCollapse(data) {
+  const original = allNodes.find(n => n.id === data.id);
+  if (!original || !original.children || original.children.length === 0) return;
+  if (collapsedNodes.has(data.id)) {
+    collapsedNodes.delete(data.id);
+  } else {
+    collapsedNodes.add(data.id);
+  }
+  render();
+}
+
+// ==================== Zoom Controls ====================
+function zoomIn() {
+  svg.transition().duration(300).call(zoom.scaleBy, 1.3);
+}
+
+function zoomOut() {
+  svg.transition().duration(300).call(zoom.scaleBy, 0.7);
+}
+
+function zoomFit() {
+  const root = d3.hierarchy(roadmapData);
+  const treeLayout = d3.tree().nodeSize([46, 220]).separation((a, b) => (a.parent === b.parent ? 1.3 : 1.8));
+  treeLayout(root);
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  root.each(d => { minX = Math.min(minX, d.x); maxX = Math.max(maxX, d.x); minY = Math.min(minY, d.y); maxY = Math.max(maxY, d.y); });
+  const area = document.getElementById('mindmapArea');
+  const areaW = area.clientWidth;
+  const areaH = area.clientHeight;
+  const pad = 120;
+  const dataW = maxY - minY + pad * 2;
+  const dataH = maxX - minX + pad * 2;
+  const scale = Math.min(areaW / dataW, areaH / dataH, 1.0);
+  const tx = (areaW - dataW * scale) / 2 - (minY - pad) * scale;
+  const ty = (areaH - dataH * scale) / 2 - (minX - pad) * scale;
+  svg.transition().duration(500).call(zoom.transform, d3.zoomIdentity.translate(tx, ty).scale(scale));
+}
+
+// ==================== Detail Panel ====================
+function showDetail(data) {
+  const panel = document.getElementById('detailPanel');
+  const empty = document.getElementById('detailEmpty');
+  const content = document.getElementById('detailContent');
+  panel.classList.remove('collapsed');
+  empty.style.display = 'none';
+  content.style.display = 'block';
+  content.classList.add('active');
+
+  const phase = data.phase || 0;
+  let html = '<div class="detail-header">';
+  html += `<h2>${data.title}</h2>`;
+  html += `<button class="close-btn" onclick="closeDetail()">&times;</button>`;
+  html += '</div>';
+
+  if (phase > 0) {
+    html += `<span class="detail-phase" style="background:${phaseColors[phase]}22;color:${phaseColors[phase]}">${phaseNames[phase]}</span>`;
+  }
+
+  if (data.whatToKnow && data.whatToKnow.length > 0) {
+    html += '<div class="detail-section"><h3><span class="dot" style="background:var(--accent)"></span>需要了解</h3><ul>';
+    data.whatToKnow.forEach(item => { html += `<li>${item}</li>`; });
+    html += '</ul></div>';
+  }
+
+  if (data.whatToDo && data.whatToDo.length > 0) {
+    html += '<div class="detail-section"><h3><span class="dot" style="background:var(--green)"></span>需要完成</h3><ul>';
+    data.whatToDo.forEach(item => { html += `<li>${item}</li>`; });
+    html += '</ul></div>';
+  }
+
+  if (data.whatToWatch && data.whatToWatch.length > 0) {
+    html += '<div class="detail-section"><h3><span class="dot" style="background:var(--red)"></span>需要注意</h3><ul>';
+    data.whatToWatch.forEach(item => { html += `<li>${item}</li>`; });
+    html += '</ul></div>';
+  }
+
+  if (data.keywords && data.keywords.length > 0) {
+    html += '<div class="detail-section"><h3><span class="dot" style="background:var(--yellow)"></span>相关关键词</h3>';
+    html += '<div class="detail-keywords">';
+    data.keywords.forEach(kw => {
+      html += `<span onclick="searchKeyword('${kw}')">${kw}</span>`;
+    });
+    html += '</div></div>';
+  }
+
+  if (data.children && data.children.length > 0) {
+    html += '<div class="detail-children"><h3>子节点（点击跳转）</h3>';
+    data.children.forEach(child => {
+      html += `<span class="child-tag" onclick="jumpToNode('${child.id}')">${child.title}</span>`;
+    });
+    html += '</div>';
+  }
+
+  content.innerHTML = html;
+}
+
+function closeDetail() {
+  selectedNodeId = null;
+  const panel = document.getElementById('detailPanel');
+  const empty = document.getElementById('detailEmpty');
+  const content = document.getElementById('detailContent');
+  empty.style.display = '';
+  content.style.display = 'none';
+  content.classList.remove('active');
+  render();
+}
+
+function jumpToNode(id) {
+  collapsedNodes.delete(id);
+  // Expand parent chain
+  let target = allNodes.find(n => n.id === id);
+  if (target) {
+    let pid = findParentId(id);
+    while (pid) {
+      collapsedNodes.delete(pid);
+      target = allNodes.find(n => n.id === pid);
+      pid = target ? findParentId(target.id) : null;
+    }
+  }
+  selectedNodeId = id;
+  render();
+  const node = allNodes.find(n => n.id === id);
+  if (node) showDetail(node);
+}
+
+function findParentId(nodeId) {
+  for (const n of allNodes) {
+    if (n.children && n.children.some(c => c.id === nodeId)) return n.id;
+  }
+  return null;
+}
+
+// ==================== Search ====================
+function handleSearch() {
+  const query = document.getElementById('searchInput').value.trim().toLowerCase();
+  const clearBtn = document.getElementById('clearBtn');
+  const countEl = document.getElementById('searchCount');
+
+  if (query) {
+    clearBtn.classList.add('visible');
+  } else {
+    clearBtn.classList.remove('visible');
+    countEl.textContent = '';
+    highlightedNodeIds.clear();
+    render();
+    return;
+  }
+
+  highlightedNodeIds.clear();
+  const tokens = query.split(/\s+/).filter(Boolean);
+
+  allNodes.forEach(node => {
+    const searchText = [
+      node.title,
+      node.subtitle || '',
+      ...(node.keywords || []),
+      ...(node.whatToKnow || []),
+      ...(node.whatToDo || []),
+      ...(node.whatToWatch || [])
+    ].join(' ').toLowerCase();
+
+    if (tokens.every(t => searchText.includes(t))) {
+      highlightedNodeIds.add(node.id);
+      // Auto-expand parents
+      let pid = findParentId(node.id);
+      while (pid) {
+        collapsedNodes.delete(pid);
+        pid = findParentId(pid);
+      }
+    }
+  });
+
+  countEl.textContent = highlightedNodeIds.size > 0 ? `匹配 ${highlightedNodeIds.size} 个节点` : '无匹配';
+  render();
+}
+
+function searchKeyword(kw) {
+  document.getElementById('searchInput').value = kw;
+  handleSearch();
+  showToast(`搜索: ${kw}`);
+}
+
+function clearSearch() {
+  document.getElementById('searchInput').value = '';
+  document.getElementById('clearBtn').classList.remove('visible');
+  document.getElementById('searchCount').textContent = '';
+  highlightedNodeIds.clear();
+  render();
+}
+
+// ==================== Toast ====================
+let toastTimer;
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+// ==================== Drag ====================
+const area = document.getElementById('mindmapArea');
+area.addEventListener('mousedown', (e) => { if (e.target === area || e.target === svg) area.classList.add('dragging'); });
+area.addEventListener('mouseup', () => area.classList.remove('dragging'));
+area.addEventListener('mouseleave', () => area.classList.remove('dragging'));
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'f') {
+    e.preventDefault();
+    document.getElementById('searchInput').focus();
+  }
+  if (e.key === 'Escape') {
+    closeDetail();
+    clearSearch();
+  }
+  if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomIn(); }
+  if (e.key === '-') { e.preventDefault(); zoomOut(); }
+  if (e.key === '0') { e.preventDefault(); zoomFit(); }
+});
+
+// ==================== List View Toggle ====================
+let isListView = false;
+function toggleListView() {
+  isListView = !isListView;
+  const navLinks = document.querySelectorAll('.nav-links a');
+  navLinks.forEach(a => a.classList.remove('active'));
+  navLinks[isListView ? 1 : 0].classList.add('active');
+
+  if (isListView) {
+    showListView();
+  } else {
+    document.getElementById('mindmapArea').style.display = '';
+    document.getElementById('listViewContainer')?.remove();
+    render();
+    zoomFit();
+  }
+}
+
+function showListView() {
+  document.getElementById('mindmapArea').style.display = 'none';
+  let container = document.getElementById('listViewContainer');
+  if (!container) {
+    container = document.createElement('div');
+    container.id = 'listViewContainer';
+    container.style.cssText = 'flex:1;overflow-y:auto;padding:24px;background:var(--bg);';
+    document.querySelector('.main-container').appendChild(container);
+  }
+
+  let html = '<div style="max-width:800px;margin:0 auto;">';
+  html += '<h2 style="font-size:20px;font-weight:600;margin-bottom:24px;color:var(--text);">网站开发流程 — 完整清单</h2>';
+
+  function renderPhase(node, depth = 0) {
+    const phase = node.phase || 0;
+    const matched = highlightedNodeIds.size === 0 || highlightedNodeIds.has(node.id);
+    const opacity = matched ? 1 : 0.2;
+
+    if (depth === 1) {
+      html += `<div style="background:var(--surface);border-radius:var(--radius);padding:20px;margin-bottom:16px;border:1px solid var(--border);opacity:${opacity}">`;
+      html += `<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">`;
+      if (phase > 0) html += `<span style="width:10px;height:10px;border-radius:50%;background:${phaseColors[phase]};flex-shrink:0;"></span>`;
+      html += `<h3 style="font-size:16px;font-weight:600;color:var(--text);">${node.title}</h3>`;
+      html += `<span style="font-size:12px;color:var(--text-muted);margin-left:auto;cursor:pointer;" onclick="selectNode(allNodes.find(n=>n.id==='${node.id}'));toggleListView();">查看导图 &#8599;</span>`;
+      html += '</div>';
+
+      if (node.whatToKnow) {
+        html += '<div style="margin-bottom:10px;"><span style="font-size:12px;font-weight:600;color:var(--accent);">需要了解：</span>';
+        html += `<ul style="margin:4px 0 0 16px;font-size:13px;color:var(--text-secondary);">`;
+        node.whatToKnow.forEach(item => { html += `<li style="margin-bottom:3px;">${item}</li>`; });
+        html += '</ul></div>';
+      }
+      if (node.whatToDo) {
+        html += '<div style="margin-bottom:10px;"><span style="font-size:12px;font-weight:600;color:var(--green);">需要完成：</span>';
+        html += `<ul style="margin:4px 0 0 16px;font-size:13px;color:var(--text-secondary);">`;
+        node.whatToDo.forEach(item => { html += `<li style="margin-bottom:3px;">${item}</li>`; });
+        html += '</ul></div>';
+      }
+      if (node.whatToWatch) {
+        html += '<div style="margin-bottom:10px;"><span style="font-size:12px;font-weight:600;color:var(--red);">需要注意：</span>';
+        html += `<ul style="margin:4px 0 0 16px;font-size:13px;color:var(--text-secondary);">`;
+        node.whatToWatch.forEach(item => { html += `<li style="margin-bottom:3px;">${item}</li>`; });
+        html += '</ul></div>';
+      }
+
+      if (node.children) {
+        html += '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">';
+        node.children.forEach(child => {
+          html += `<span style="font-size:12px;padding:4px 10px;border-radius:99px;background:var(--surface-hover);color:var(--text-secondary);">${child.title}</span>`;
+        });
+        html += '</div>';
+      }
+      html += '</div>';
+    }
+    if (node.children) node.children.forEach(c => renderPhase(c, depth + 1));
+  }
+
+  renderPhase(roadmapData);
+  html += '</div>';
+  container.innerHTML = html;
+}
+
+// ==================== Init ====================
+render();
+setTimeout(zoomFit, 300);
+
+// Handle window resize
+window.addEventListener('resize', () => { if (!isListView) zoomFit(); });
+</script>
+</body>
+</html>
