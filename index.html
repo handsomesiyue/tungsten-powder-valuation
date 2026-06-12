@@ -1,0 +1,3386 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>钨粉估值 · 战略资源定价视角</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230f1117'/%3E%3Ctext x='50' y='66' font-size='52' text-anchor='middle' fill='%23d4a857' font-family='serif' font-weight='600'%3E钨%3C/text%3E%3C/svg%3E">
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@300;400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    /* ============================================================
+       Design tokens — 战略物质感 / 深色 / 钨金 accent
+       ============================================================ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    /* ============================================================
+       Design tokens — 双主题：dark (default) + light
+       切换由 <html data-theme="..."> 控制 · localStorage 持久化
+       ============================================================ */
+    :root,
+    :root[data-theme="dark"] {
+      /* Surfaces — 深色底（钨金属光泽的暗调） */
+      --bg: #0b0d12;
+      --bg-alt: #10131a;
+      --surface: #161a23;
+      --surface-2: #1c212c;
+      --surface-3: #232936;
+      --surface-line: #2a3140;
+
+      /* Text — 暖白系 */
+      --text: #f4f1ea;
+      --text-2: #c8c4b8;
+      --text-3: #8a8578;
+      --text-4: #5a564c;
+
+      /* Accent — 钨金（tungsten gold）— 唯一贯穿色 */
+      --gold: #d4a857;
+      --gold-2: #e8c47c;
+      --gold-3: #b8893a;
+      --gold-soft: rgba(212, 168, 87, 0.10);
+      --gold-soft-2: rgba(212, 168, 87, 0.18);
+      --gold-glow: rgba(212, 168, 87, 0.22);
+
+      /* Status */
+      --green: #4ade80;
+      --green-soft: rgba(74, 222, 128, 0.12);
+      --red: #f87171;
+      --red-soft: rgba(248, 113, 113, 0.12);
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.12);
+      --blue: #60a5fa;
+      --blue-soft: rgba(96, 165, 250, 0.12);
+
+      /* Bord/shadow */
+      --border: rgba(212, 168, 87, 0.14);
+      --border-2: rgba(212, 168, 87, 0.06);
+      --border-line: rgba(244, 241, 234, 0.08);
+      --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.02) inset, 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-hover: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 4px 12px rgba(0, 0, 0, 0.35);
+      --shadow-float: 0 0 0 1px rgba(212, 168, 87, 0.14), 0 16px 48px -8px rgba(0, 0, 0, 0.5);
+
+      /* Chart 派生色（JS 读取） */
+      --chart-grid: rgba(212, 168, 87, 0.06);
+      --chart-tick: #5a564c;
+      --chart-legend: #8a8578;
+      --map-filter: invert(0.9) hue-rotate(180deg) brightness(0.95) contrast(0.9) saturate(0.5);
+    }
+    :root[data-theme="light"] {
+      /* Surfaces — 浅色 · 钨金主色相协调 */
+      --bg: #faf8f3;             /* 米白底 */
+      --bg-alt: #f4f0e6;
+      --surface: #ffffff;
+      --surface-2: #f7f4ec;
+      --surface-3: #efe9dc;
+      --surface-line: #e5dfd0;
+
+      /* Text — 深棕系（不纯黑，与金主色调和） */
+      --text: #1a1610;
+      --text-2: #4a4234;
+      --text-3: #7a7060;
+      --text-4: #a89c84;
+
+      /* Accent — 钨金（亮金更显，hover 更深） */
+      --gold: #a87a25;           /* 深金 · 浅底需要更深才有对比 */
+      --gold-2: #c09030;
+      --gold-3: #8a5f15;
+      --gold-soft: rgba(168, 122, 37, 0.08);
+      --gold-soft-2: rgba(168, 122, 37, 0.16);
+      --gold-glow: rgba(168, 122, 37, 0.20);
+
+      /* Status — 浅色版 */
+      --green: #15803d;
+      --green-soft: rgba(21, 128, 61, 0.10);
+      --red: #b91c1c;
+      --red-soft: rgba(185, 28, 28, 0.08);
+      --amber: #b45309;
+      --amber-soft: rgba(180, 83, 9, 0.10);
+      --blue: #1d4ed8;
+      --blue-soft: rgba(29, 78, 216, 0.08);
+
+      /* Bord/shadow */
+      --border: rgba(168, 122, 37, 0.20);
+      --border-2: rgba(168, 122, 37, 0.08);
+      --border-line: rgba(26, 22, 16, 0.08);
+      --shadow-card: 0 1px 2px rgba(26, 22, 16, 0.04);
+      --shadow-hover: 0 4px 12px rgba(26, 22, 16, 0.08);
+      --shadow-float: 0 0 0 1px rgba(168, 122, 37, 0.18), 0 16px 48px -8px rgba(26, 22, 16, 0.18);
+
+      /* Chart 派生色 */
+      --chart-grid: rgba(26, 22, 16, 0.05);
+      --chart-tick: #7a7060;
+      --chart-legend: #4a4234;
+      --map-filter: none;
+    }
+
+    :root {
+      --radius: 6px;
+      --radius-lg: 10px;
+      --radius-xl: 14px;
+
+      --font-sans: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+      --font-serif: 'Noto Serif SC', 'Songti SC', 'STSong', serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* 主题切换过渡 */
+    body, .nav, .panel, .chart-panel, .mkt-card, .news-card, .map-card,
+    .kpi-strip, .insight-bar, .pred-bar, .calc, .ticker .grid, .three-layer, .consolidated,
+    .input-group input, footer { transition: background-color .35s ease, border-color .35s ease, color .35s ease; }
+
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      font-feature-settings: 'cv01', 'cv11', 'ss01';
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      min-height: 100vh;
+      /* 钨金属微粒纹理 · 极淡 */
+      background-image:
+        radial-gradient(at 80% 10%, rgba(212, 168, 87, 0.04) 0%, transparent 40%),
+        radial-gradient(at 20% 80%, rgba(212, 168, 87, 0.025) 0%, transparent 35%);
+    }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; cursor: pointer; }
+
+    /* ============================================================
+       Nav — 深色 / 金色 active 指示
+       ============================================================ */
+    .nav {
+      position: sticky; top: 0; z-index: 200;
+      background: color-mix(in srgb, var(--bg) 80%, transparent);
+      backdrop-filter: saturate(180%) blur(14px);
+      -webkit-backdrop-filter: saturate(180%) blur(14px);
+      border-bottom: 1px solid var(--border-line);
+    }
+    .nav .inner {
+      max-width: 1440px; margin: 0 auto;
+      display: flex; align-items: center; gap: 32px;
+      padding: 0 28px; height: 60px;
+    }
+    .nav .brand {
+      display: flex; align-items: center; gap: 10px;
+      font-weight: 600; font-size: 15px;
+      letter-spacing: 0.5px;
+      font-family: var(--font-serif);
+    }
+    .nav .brand .mark {
+      width: 24px; height: 24px; border-radius: 4px;
+      background: linear-gradient(135deg, var(--gold-2), var(--gold-3));
+      box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--gold) 40%, transparent),
+        inset 0 1px 0 rgba(255, 255, 255, 0.25),
+        0 2px 6px color-mix(in srgb, var(--gold) 20%, transparent);
+      position: relative;
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--font-serif);
+      font-size: 13px; color: #1a1410; font-weight: 700;
+    }
+    .nav .brand .mark::before {
+      content: 'W';
+    }
+    .nav .brand .name { color: var(--text); }
+    .nav .brand .sub {
+      color: var(--text-3);
+      font-weight: 400;
+      font-size: 11.5px;
+      padding-left: 10px;
+      margin-left: 6px;
+      border-left: 1px solid var(--border-line);
+      letter-spacing: 0.3px;
+    }
+    .nav .links {
+      display: flex; gap: 2px; margin-left: 8px;
+    }
+    .nav .links a {
+      position: relative;
+      padding: 8px 14px;
+      font-size: 13px; font-weight: 500;
+      color: var(--text-3);
+      border-radius: 6px;
+      transition: color .2s, background .2s;
+    }
+    .nav .links a:hover { color: var(--text); background: var(--surface); }
+    .nav .links a.active {
+      color: var(--gold);
+      background: var(--gold-soft);
+    }
+    .nav .links a.active::after {
+      content: '';
+      position: absolute;
+      left: 50%; bottom: -1px;
+      transform: translateX(-50%);
+      width: 24px; height: 1.5px;
+      background: var(--gold);
+      box-shadow: 0 0 6px var(--gold-glow);
+    }
+    .nav .right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+
+    /* Theme toggle — sun/moon with rotate animation */
+    .theme-toggle {
+      position: relative;
+      width: 36px; height: 36px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border-line);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      transition: background .2s, border-color .2s, transform .35s ease;
+      overflow: hidden;
+    }
+    .theme-toggle:hover {
+      background: var(--surface-2);
+      border-color: var(--gold-soft-2);
+    }
+    .theme-toggle:active { transform: scale(0.92); }
+    .theme-toggle .icon {
+      position: absolute;
+      width: 16px; height: 16px;
+      transition: opacity .3s ease, transform .4s ease;
+    }
+    .theme-toggle .sun {
+      color: var(--gold);
+    }
+    .theme-toggle .moon {
+      color: var(--text-2);
+      opacity: 0;
+      transform: rotate(-90deg) scale(0.6);
+    }
+    /* dark 主题下显示 sun (点击切到 light)，隐藏 moon */
+    :root[data-theme="dark"] .theme-toggle .sun { opacity: 1; transform: rotate(0) scale(1); }
+    :root[data-theme="dark"] .theme-toggle .moon { opacity: 0; transform: rotate(-90deg) scale(0.6); }
+    /* light 主题下显示 moon (点击切到 dark) */
+    :root[data-theme="light"] .theme-toggle .sun { opacity: 0; transform: rotate(90deg) scale(0.6); }
+    :root[data-theme="light"] .theme-toggle .moon { opacity: 1; transform: rotate(0) scale(1); }
+
+    .nav .right .live {
+      display: inline-flex; align-items: center; gap: 7px;
+      font-size: 11.5px; color: var(--text-3);
+      padding: 5px 11px;
+      background: var(--surface);
+      border: 1px solid var(--border-line);
+      border-radius: 999px;
+      font-family: var(--font-mono);
+    }
+    .nav .right .live .dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 0 0 var(--gold-glow);
+      animation: pulse 2s ease-out infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(212, 168, 87, 0.5); }
+      70% { box-shadow: 0 0 0 6px rgba(212, 168, 87, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(212, 168, 87, 0); }
+    }
+
+    /* ============================================================
+       Page wrapper — SPA 切换
+       ============================================================ */
+    .page {
+      display: none;
+      animation: pageIn .35s ease;
+    }
+    .page.active { display: block; }
+    @keyframes pageIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ============================================================
+       Page Hero — 每页的差异化 120% 细节
+       ============================================================ */
+    .page-hero {
+      position: relative;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 56px 28px 32px;
+      border-bottom: 1px solid var(--border-line);
+    }
+    .page-hero .breadcrumb {
+      font-family: var(--font-mono);
+      font-size: 11px; color: var(--text-4);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      margin-bottom: 18px;
+    }
+    .page-hero .breadcrumb span { color: var(--gold); }
+    .page-hero h1 {
+      font-family: var(--font-serif);
+      font-size: 52px; font-weight: 600;
+      letter-spacing: -1.2px; line-height: 1.1;
+      color: var(--text);
+      max-width: 880px;
+    }
+    .page-hero h1 em {
+      font-style: normal;
+      color: var(--gold);
+      position: relative;
+    }
+    .page-hero h1 em::after {
+      content: '';
+      position: absolute;
+      left: 0; right: 0; bottom: -2px;
+      height: 1px;
+      background: linear-gradient(90deg, var(--gold), transparent);
+    }
+    .page-hero .lede {
+      margin-top: 18px;
+      font-size: 15.5px; line-height: 1.7;
+      color: var(--text-2);
+      max-width: 760px;
+    }
+    .page-hero .lede strong {
+      color: var(--gold);
+      font-weight: 500;
+    }
+
+    /* Page 0 — 总览的差异化 hero：大数字铺陈 */
+    .overview-hero {
+      padding: 72px 28px 56px;
+    }
+    .overview-hero .eyebrow {
+      display: inline-flex; align-items: center; gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 11px; letter-spacing: 2px;
+      color: var(--gold);
+      text-transform: uppercase;
+      margin-bottom: 22px;
+      padding: 5px 12px;
+      border: 1px solid var(--gold-soft-2);
+      border-radius: 999px;
+    }
+    .overview-hero .eyebrow .dot {
+      width: 5px; height: 5px; border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 8px var(--gold);
+    }
+    .overview-hero h1 {
+      font-family: var(--font-serif);
+      font-size: 72px; font-weight: 600;
+      letter-spacing: -2.4px; line-height: 1.02;
+      color: var(--text);
+      max-width: 1000px;
+    }
+    .overview-hero h1 em {
+      font-style: normal;
+      background: linear-gradient(135deg, var(--gold-2) 0%, var(--gold) 50%, var(--gold-3) 100%);
+      -webkit-background-clip: text; background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .overview-hero .lede {
+      margin-top: 24px;
+      font-size: 17px; line-height: 1.7;
+      color: var(--text-2);
+      max-width: 720px;
+    }
+    .overview-hero .lede strong {
+      color: var(--gold);
+      font-weight: 500;
+    }
+
+    /* KPI 行 — 4 大数字 */
+    .kpi-strip {
+      margin-top: 40px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0;
+      background: var(--surface);
+      border: 1px solid var(--border-line);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+    .kpi-strip .cell {
+      padding: 22px 24px;
+      border-right: 1px solid var(--border-line);
+      position: relative;
+    }
+    .kpi-strip .cell:last-child { border-right: none; }
+    .kpi-strip .k {
+      font-size: 11.5px; font-weight: 500;
+      color: var(--text-3);
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .kpi-strip .k::before {
+      content: ''; width: 4px; height: 4px; border-radius: 50%;
+      background: var(--gold);
+    }
+    .kpi-strip .v {
+      font-family: var(--font-mono);
+      font-size: 32px; font-weight: 500;
+      color: var(--text);
+      letter-spacing: -1px;
+      line-height: 1;
+    }
+    .kpi-strip .v .u {
+      font-size: 13px; color: var(--text-3);
+      font-weight: 400; margin-left: 6px;
+    }
+    .kpi-strip .delta {
+      margin-top: 10px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .kpi-strip .delta.up { color: var(--red); }
+    .kpi-strip .delta.down { color: var(--green); }
+    .kpi-strip .delta.flat { color: var(--text-3); }
+    .kpi-strip .cell.featured {
+      background: linear-gradient(135deg, rgba(212, 168, 87, 0.06) 0%, transparent 100%);
+    }
+    .kpi-strip .cell.featured .v { color: var(--gold); }
+
+    /* Premium card — 战略溢价走势 (overview) */
+    .premium-card {
+      background: var(--surface);
+      border: 1px solid var(--border-line);
+      border-radius: var(--radius-lg);
+      padding: 22px 24px;
+      position: relative;
+      overflow: hidden;
+    }
+    .premium-card::before {
+      content: '';
+      position: absolute;
+      top: 0; right: -50px;
+      width: 200px; height: 200px;
+      background: radial-gradient(circle, var(--gold-soft) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .premium-card .hd {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      gap: 16px; margin-bottom: 12px;
+      position: relative; z-index: 1;
+    }
+    .premium-card .t {
+      font-family: var(--font-serif);
+      font-size: 18px; font-weight: 600;
+      color: var(--text);
+      letter-spacing: -0.2px;
+    }
+    .premium-card .kpi-now {
+      text-align: right;
+    }
+    .premium-card .kpi-now .k {
+      font-size: 10.5px; color: var(--text-3);
+      text-transform: uppercase; letter-spacing: 1.2px;
+      font-family: var(--font-mono);
+      margin-bottom: 4px;
+    }
+    .premium-card .kpi-now .v {
+      font-family: var(--font-mono);
+      font-size: 26px; font-weight: 500;
+      color: var(--gold);
+      letter-spacing: -0.5px;
+    }
+    .premium-card .kpi-now .v .u {
+      font-size: 12px; color: var(--text-3);
+      font-weight: 400; margin-left: 4px;
+    }
+    .premium-card .foot {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-line);
+      position: relative; z-index: 1;
+    }
+    .premium-card .foot .hint {
+      font-size: 10.5px; color: var(--text-3);
+      line-height: 1.5;
+      max-width: 60%;
+    }
+    .premium-card .foot .legend {
+      font-family: var(--font-mono);
+      font-size: 10.5px; color: var(--text-3);
+      display: flex; gap: 14px; align-items: center;
+      flex-wrap: wrap;
+    }
+    .premium-card .foot .legend .dot {
+      display: inline-block; width: 8px; height: 8px;
+      border-radius: 50%; background: var(--gold);
+      margin-right: 4px; vertical-align: middle;
+    }
+    .premium-card .foot .legend .dot.neg { background: var(--red); }
+
+    /* ============================================================
+       Main content
+       ============================================================ */
+    main { max-width: 1440px; margin: 0 auto; padding: 32px 28px 64px; }
+    .sec { margin-top: 48px; }
+    .sec-head {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      margin-bottom: 20px;
+      gap: 16px;
+    }
+    .sec-head .title-group { max-width: 760px; }
+    .sec-head .kicker {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px; font-weight: 500;
+      color: var(--gold);
+      text-transform: uppercase; letter-spacing: 1.5px;
+      margin-bottom: 10px;
+    }
+    .sec-head .kicker .num {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 18px; height: 18px; border-radius: 4px;
+      background: var(--gold-soft);
+      color: var(--gold);
+      font-size: 10px; font-weight: 600;
+      border: 1px solid var(--gold-soft-2);
+    }
+    .sec-head h2 {
+      font-family: var(--font-serif);
+      font-size: 28px; font-weight: 600;
+      letter-spacing: -0.4px; line-height: 1.25;
+      color: var(--text);
+    }
+    .sec-head p {
+      margin-top: 8px;
+      font-size: 13.5px; color: var(--text-3);
+      line-height: 1.6;
+    }
+
+    /* ============================================================
+       Panel 通用容器 — 深色版
+       ============================================================ */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border-line);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+    .panel-head {
+      padding: 16px 20px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--border-line);
+    }
+    .panel-head h3 {
+      font-size: 14px; font-weight: 600;
+      letter-spacing: 0;
+      color: var(--text);
+    }
+    .panel-head .legend { display: flex; gap: 16px; font-size: 11.5px; color: var(--text-3); }
+    .panel-head .legend .dot {
+      display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+      margin-right: 6px; vertical-align: middle;
+    }
+    .panel-head .legend .d-quote { background: var(--gold); }
+    .panel-head .legend .d-pred { background: var(--blue); }
+
+    /* ============================================================
+       Ticker — 深色版
+       ============================================================ */
+    .ticker {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 0 28px 0;
+    }
+    .ticker .grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 0;
+      background: var(--surface);
+      border: 1px solid var(--border-line);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+    .ticker .item {
+      padding: 18px 18px;
+      border-right: 1px solid var(--border-line);
+      display: flex; flex-direction: column; gap: 5px;
+      transition: background .15s;
+    }
+    .ticker .item:last-child { border-right: none; }
+    .ticker .item:hover { background: var(--surface-2); }
+    .ticker .item .k {
+      font-size: 10.5px; font-weight: 500;
+      color: var(--text-3);
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+    .ticker .item .v {
+      font-family: var(--font-mono);
+      font-size: 19px; font-weight: 500;
+      color: var(--text);
+      letter-spacing: -0.4px;
+    }
+    .ticker .item .v .u {
+      font-size: 10.5px; color: var(--text-3);
+      font-weight: 400; margin-left: 4px;
+    }
+    .ticker .item .c {
+      font-family: var(--font-mono);
+      font-size: 11px; font-weight: 500;
+      display: inline-flex; align-items: center; gap: 3px;
+    }
+    .ticker .item .c.up { color: var(--red); }
+    .ticker .item .c.down { color: var(--green); }
+    .ticker .item .c.flat { color: var(--text-3); }
+    .ticker .item.featured {
+      background: linear-gradient(180deg, rgba(212, 168, 87, 0.06) 0%, transparent 100%);
+    }
+    .ticker .item.featured .k { color: var(--gold); }
+    .ticker .item.featured .v { color: var(--gold); }
+
+    /* ============================================================
+       Table — 深色版
+       ============================================================ */
+    .table {
+      width: 100%; border-collapse: collapse;
+      font-size: 13px;
+    }
+    .table thead th {
+      text-align: left;
+      padding: 11px 20px;
+      font-size: 10.5px; font-weight: 500;
+      color: var(--text-3);
+      background: var(--bg-alt);
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--border-line);
+    }
+    .table tbody td {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border-line);
+      color: var(--text);
+      vertical-align: middle;
+    }
+    .table tbody tr:last-child td { border-bottom: none; }
+    .table tbody tr:hover { background: var(--surface-2); }
+    .table .name { font-weight: 500; color: var(--text); }
+    .table .spec { color: var(--text-3); font-size: 12px; }
+    .table .num { font-weight: 500; font-family: var(--font-mono); }
+    .table .up { color: var(--red); font-weight: 500; }
+    .table .down { color: var(--green); font-weight: 500; }
+    .table .src { font-size: 11.5px; color: var(--text-3); }
+    .table .highlight {
+      background: linear-gradient(90deg, rgba(212, 168, 87, 0.06), transparent) !important;
+    }
+    .table .highlight td { color: var(--gold); }
+    .table .highlight td.name { font-weight: 600; }
+    .table .highlight td.num { font-weight: 600; }
+
+    /* Insight bar */
+    .insight-bar {
+      margin-top: 16px;
+      display: grid; grid-template-columns: 1.4fr 1fr 1fr auto;
+      gap: 0;
+      background: var(--surface);
+      border: 1px solid var(--border-line);
+      border-radius: var(--radius);
+      overflow: hidden;
+      font-size: 12.5px;
+    }
+    .insight-bar .cell {
+      padding: 12px 16px;
+      border-right: 1px solid var(--border-line);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .insight-bar .cell:last-child { border-right: none; }
+    .insight-bar .k {
+      color: var(--text-3);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .insight-bar .v { color: var(--text); font-weight: 500; font-family: var(--font-mono); }
+    .insight-bar .cell.brand {
+      background: linear-gradient(90deg, var(--gold-soft), transparent);
+    }
+    .insight-bar .cell.brand .k { color: var(--gold); }
+    .insight-bar .cell.brand .v { color: var(--gold); font-weight: 600; }
+    .insight-bar .src { color: var(--text-3); font-size: 11px; white-space: nowrap; }
+
+    /* ============================================================
+       Chart panels — 深色版
+       ============================================================ */
+    .chart-panel {
+      background: var(--surface);
+      border: 1px solid var(--border-line);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+    }
+    .chart-panel .hd {
+      display: flex; align-items: center; gap: 12px;
+      margin-bottom: 6px;
+    }
+    .chart-panel h3 {
+      font-size: 14px; font-weight: 600;
+      letter-spacing: 0;
+      color: var(--text);
+    }
+    .chart-panel .sub {
+      font-size: 12px; color: var(--text-3);
+      margin-bottom: 14px;
+    }
+    .tabs {
+      margin-left: auto;
+      display: flex; gap: 2px;
+      background: var(--bg-alt);
+      padding: 3px;
+      border: 1px solid var(--border-line);
+      border-radius: 6px;
+    }
+    .tabs button {
+      padding: 4px 11px;
+      font-size: 11.5px; font-weight: 500;
+      border: none; background: transparent;
+      color: var(--text-3);
+      border-radius: 4px;
+      transition: all .15s;
+    }
+    .tabs button:hover { color: var(--text); }
+    .tabs button.active {
+      background: var(--gold-soft);
+      color: var(--gold);
+    }
+    .chart-wrap { position: relative; height: 340px; margin-top: 4px; }
+
+    /* Prediction bar */
+    .pred-bar {
+      margin-top: 18px;
+      display: grid;
+      grid-template-columns: auto repeat(4, 1fr) auto;
+      gap: 0;
+      background: var(--bg-alt);
+      border: 1px solid var(--border-line);
+      border-radius: 8px;
+      align-items: center;
+    }
+    .pred-bar .label {
+      padding: 14px 16px;
+      font-size: 10.5px; font-weight: 600;
+      color: var(--gold);
+      text-transform: uppercase; letter-spacing: 1.2px;
+      font-family: var(--font-mono);
+    }
+    .pred-bar .item { padding: 12px 16px; text-align: left; border-left: 1px solid var(--border-line); }
+    .pred-bar .item .v {
+      font-family: var(--font-mono);
+      font-size: 18px; font-weight: 500; color: var(--text);
+      letter-spacing: -0.2px;
+    }
+    .pred-bar .item .s { font-size: 10.5px; color: var(--text-3); margin-top: 2px; }
+    .pred-bar .item.brand .v { color: var(--gold); }
+    .pred-bar .item.up .v { color: var(--red); }
+    .pred-bar .item.up .v::before { content: '↑'; margin-right: 4px; }
+    .pred-bar .note {
+      padding: 10px 16px;
+      font-size: 10.5px; color: var(--text-3);
+      border-left: 1px solid var(--border-line);
+      max-width: 220px;
+      line-height: 1.5;
+    }
+
+    /* ============================================================
+       Calculator — 深色版
+       ============================================================ */
+    .calc {
+      background: var(--surface);
+      border: 1px solid var(--border-line);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+    .calc-head {
+      padding: 16px 22px;
+      display: flex; align-items: center; gap: 12px;
+      border-bottom: 1px solid var(--border-line);
+    }
+    .calc-head .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 0 3px var(--gold-soft), 0 0 8px var(--gold-glow);
+    }
+    .calc-head h3 {
+      font-size: 14px; font-weight: 600;
+      letter-spacing: 0;
+    }
+    .calc-head .formula {
+      margin-left: auto;
+      font-size: 11.5px; color: var(--text-3);
+    }
+    .calc-head .formula code {
+      font-family: var(--font-mono);
+      background: var(--bg-alt);
+      padding: 3px 8px;
+      border-radius: 4px;
+      color: var(--gold);
+      font-size: 11px;
+      border: 1px solid var(--border-line);
+    }
+    .mode-toggle {
+      margin-left: auto;
+      display: flex; gap: 2px;
+      background: var(--bg-alt);
+      padding: 3px;
+      border: 1px solid var(--border-line);
+      border-radius: 6px;
+    }
+    .mode-btn {
+      padding: 4px 12px;
+      font-size: 11.5px; font-weight: 500;
+      border: none; background: transparent;
+      color: var(--text-3);
+      border-radius: 4px;
+      transition: all .15s;
+      cursor: pointer;
+      font-family: var(--font-sans);
+    }
+    .mode-btn:hover { color: var(--text); }
+    .mode-btn.active {
+      background: var(--gold-soft);
+      color: var(--gold);
+    }
+    .calc-head .formula { display: none; }
+
+    .calc-body {
+      display: grid;
+      grid-template-columns: 0.9fr 1.1fr;
+      gap: 0;
+    }
+    .calc-inputs {
+      padding: 24px;
+      border-right: 1px solid var(--border-line);
+    }
+    .calc-outputs {
+      padding: 24px;
+      background: var(--bg-alt);
+    }
+
+    .input-group { margin-bottom: 16px; }
+    .input-group:last-child { margin-bottom: 0; }
+    .input-group label {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11.5px; font-weight: 500;
+      color: var(--text-2);
+      margin-bottom: 7px;
+      letter-spacing: 0.2px;
+    }
+    .input-group label .hint {
+      font-size: 10.5px; color: var(--text-3);
+      font-weight: 400;
+    }
+    .input-group .row {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    }
+    .input-group .input-wrap {
+      position: relative;
+    }
+    .input-group input[type="number"] {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border-line);
+      background: var(--bg-alt);
+      border-radius: 6px;
+      font-size: 14px; font-weight: 500;
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      outline: none;
+      transition: all .15s;
+    }
+    .input-group input[type="number"]:focus {
+      background: var(--surface);
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px var(--gold-soft);
+    }
+    .input-group .input-wrap .unit {
+      position: absolute; right: 12px; top: 50%;
+      transform: translateY(-50%);
+      font-size: 10.5px; color: var(--text-3);
+      font-family: var(--font-mono);
+      pointer-events: none;
+    }
+    .input-group .input-wrap input { padding-right: 60px; }
+
+    .input-group input[type="range"] {
+      width: 100%; height: 4px;
+      -webkit-appearance: none; appearance: none;
+      background: var(--surface-3);
+      border-radius: 2px;
+      outline: none;
+    }
+    .input-group input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 0 3px var(--gold-soft);
+      cursor: pointer;
+    }
+    .input-group input[type="range"]::-moz-range-thumb {
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: var(--gold);
+      border: none;
+      box-shadow: 0 0 0 3px var(--gold-soft);
+      cursor: pointer;
+    }
+    .input-group .range-meta {
+      display: flex; justify-content: space-between;
+      font-size: 10px; color: var(--text-3);
+      margin-top: 4px;
+      font-family: var(--font-mono);
+    }
+
+    .output-section { display: flex; flex-direction: column; gap: 12px; }
+    .output-section .heading {
+      font-family: var(--font-mono);
+      font-size: 10.5px; font-weight: 600;
+      color: var(--text-3);
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      margin-bottom: -2px;
+    }
+    .price-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+    }
+    .price-card {
+      padding: 14px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border-line);
+      border-radius: 8px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .price-card .label {
+      font-size: 10.5px; font-weight: 600;
+      color: var(--text-3);
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      display: flex; align-items: center; gap: 6px;
+      font-family: var(--font-mono);
+    }
+    .price-card .label .badge {
+      width: 6px; height: 6px; border-radius: 50%;
+    }
+    .price-card .label .b-quote { background: var(--gold); }
+    .price-card .label .b-pred { background: var(--blue); }
+    .price-card .label .b-spot { background: var(--green); }
+    .price-card .v {
+      font-family: var(--font-mono);
+      font-size: 20px; font-weight: 500;
+      color: var(--text);
+      letter-spacing: -0.3px;
+    }
+    .price-card .s { font-size: 10.5px; color: var(--text-3); }
+    .price-card.brand {
+      background: linear-gradient(135deg, var(--gold-soft) 0%, transparent 100%);
+      border-color: var(--gold-soft-2);
+    }
+    .price-card.brand .label { color: var(--gold); }
+    .price-card.brand .v { color: var(--gold); }
+
+    /* Alert banner */
+    .alert {
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border-line);
+      font-size: 12.5px;
+      color: var(--text-2);
+      position: relative;
+      overflow: hidden;
+      max-height: 0;
+      padding-top: 0;
+      padding-bottom: 0;
+      border-bottom-width: 0;
+      transition: max-height .35s ease, padding .35s ease, border-bottom-width .35s ease;
+    }
+    .alert.show {
+      max-height: 80px;
+      padding-top: 12px;
+      padding-bottom: 12px;
+      border-bottom-width: 1px;
+    }
+    .alert .icon {
+      width: 22px; height: 22px;
+      border-radius: 4px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      font-size: 12px; font-weight: 600;
+    }
+    .alert.warn { background: var(--amber-soft); color: var(--amber); }
+    .alert.warn .icon { background: var(--amber); color: #1a1410; }
+    .alert.danger { background: var(--red-soft); color: var(--red); }
+    .alert.danger .icon { background: var(--red); color: #1a0d0d; }
+    .alert.info { background: var(--blue-soft); color: var(--blue); }
+    .alert.info .icon { background: var(--blue); color: #0a1428; }
+    .alert .body { flex: 1; line-height: 1.4; }
+    .alert .body strong { font-weight: 600; }
+    .alert .close {
+      background: none; border: none;
+      color: inherit; opacity: 0.5;
+      font-size: 16px; line-height: 1;
+      cursor: pointer; padding: 4px;
+    }
+    .alert .close:hover { opacity: 1; }
+
+    /* Three-layer mini-chart */
+    .three-layer {
+      margin-top: 16px;
+      padding: 16px 18px;
+      background: var(--surface);
+      border: 1px solid var(--border-line);
+      border-radius: 8px;
+    }
+    .three-layer .hd {
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 4px;
+    }
+    .three-layer h4 {
+      font-size: 12.5px; font-weight: 600;
+      color: var(--text);
+    }
+    .three-layer .sub {
+      font-size: 11px; color: var(--text-3);
+      margin-bottom: 12px;
+    }
+    .three-layer .legend {
+      margin-left: auto;
+      display: flex; gap: 12px;
+      font-size: 10px; color: var(--text-3);
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .three-layer .legend .item {
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .three-layer .legend .swatch {
+      width: 10px; height: 2px; border-radius: 1px;
+    }
+    .three-layer .legend .s-quote { background: var(--gold); }
+    .three-layer .legend .s-pred { background: var(--blue); }
+    .three-layer .legend .s-spot { background: var(--green); }
+    .three-layer .chart-wrap { position: relative; height: 180px; }
+
+    .consolidated {
+      padding: 16px 18px;
+      background: var(--surface);
+      border: 1px solid var(--gold-soft-2);
+      border-radius: 8px;
+      display: flex; align-items: center; gap: 16px;
+    }
+    .consolidated .dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 0 3px var(--gold-soft), 0 0 12px var(--gold-glow);
+    }
+    .consolidated .main { flex: 1; }
+    .consolidated .k {
+      font-size: 12px; color: var(--text-2);
+      font-weight: 500;
+    }
+    .consolidated .v {
+      font-family: var(--font-mono);
+      font-size: 24px; font-weight: 500;
+      color: var(--gold);
+      letter-spacing: -0.4px;
+      margin-top: 2px;
+    }
+    .consolidated .v .u {
+      font-size: 12px; font-weight: 400;
+      color: var(--text-3);
+      margin-left: 6px;
+    }
+    .consolidated .desc {
+      font-size: 11px; color: var(--text-3);
+      max-width: 220px;
+      text-align: right;
+      line-height: 1.5;
+    }
+    .consolidated .conf {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 10.5px; font-weight: 500;
+      margin-left: 6px;
+      font-family: var(--font-mono);
+    }
+    .consolidated .conf.high { background: var(--green-soft); color: var(--green); }
+    .consolidated .conf.mid  { background: var(--amber-soft); color: var(--amber); }
+    .consolidated .conf.low  { background: var(--red-soft);   color: var(--red); }
+
+    /* ============================================================
+       Market grid
+       ============================================================ */
+    .mkt-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .mkt-card {
+      background: var(--surface);
+      border: 1px solid var(--border-line);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+    }
+    .mkt-card .hd {
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 4px;
+    }
+    .mkt-card h3 {
+      font-size: 14px; font-weight: 600;
+      letter-spacing: 0;
+    }
+    .mkt-card .sub {
+      font-size: 11.5px; color: var(--text-3);
+      margin-bottom: 16px;
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .mkt-card .chart-box { position: relative; height: 240px; }
+
+    /* ============================================================
+       News grid
+       ============================================================ */
+    .news-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 14px;
+    }
+    .news-card {
+      background: var(--surface);
+      border: 1px solid var(--border-line);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      transition: transform .2s, border-color .2s, background .2s;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .news-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--gold-soft-2);
+      background: var(--surface-2);
+    }
+    .news-card .top {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .news-card .pill {
+      font-size: 10px; font-weight: 500;
+      padding: 3px 9px;
+      border-radius: 999px;
+      display: inline-flex; align-items: center; gap: 4px;
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+    .news-card .pill.policy { background: var(--gold-soft); color: var(--gold); border: 1px solid var(--gold-soft-2); }
+    .news-card .pill.market { background: var(--amber-soft); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.2); }
+    .news-card .pill.data { background: var(--blue-soft); color: var(--blue); border: 1px solid rgba(96, 165, 250, 0.2); }
+    .news-card .date { font-size: 11px; color: var(--text-3); font-family: var(--font-mono); }
+    .news-card h4 {
+      font-size: 13.5px; font-weight: 600;
+      letter-spacing: 0;
+      line-height: 1.45;
+      color: var(--text);
+    }
+    .news-card p {
+      font-size: 12.5px; color: var(--text-2);
+      line-height: 1.6;
+    }
+    .news-card .source {
+      font-size: 10.5px; color: var(--text-3);
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-line);
+      font-family: var(--font-mono);
+    }
+
+    /* ============================================================
+       Map
+       ============================================================ */
+    .map-card {
+      background: var(--surface);
+      border: 1px solid var(--border-line);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+    }
+    .map-card .hd {
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 4px;
+    }
+    .map-card h3 { font-size: 14px; font-weight: 600; letter-spacing: 0; }
+    .map-card .sub { font-size: 11.5px; color: var(--text-3); margin-bottom: 16px; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.4px; }
+    .map-wrap {
+      position: relative; height: 420px;
+      border-radius: var(--radius);
+      overflow: hidden;
+      border: 1px solid var(--border-line);
+    }
+    .map-layout {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 14px;
+    }
+    @media (max-width: 1024px) {
+      .map-layout { grid-template-columns: 1fr; }
+    }
+    .map-filters {
+      display: flex; gap: 4px;
+      margin-left: auto;
+      flex-wrap: wrap;
+    }
+    .map-chip {
+      padding: 4px 11px;
+      border: 1px solid var(--border-line);
+      background: var(--bg-alt);
+      color: var(--text-3);
+      border-radius: 999px;
+      font-size: 11.5px; font-weight: 500;
+      font-family: var(--font-sans);
+      transition: all .15s;
+      cursor: pointer;
+    }
+    .map-chip:hover { color: var(--text); border-color: var(--gold-soft-2); }
+    .map-chip.active {
+      background: var(--gold-soft);
+      color: var(--gold);
+      border-color: var(--gold-soft-2);
+    }
+    .mine-detail {
+      background: var(--bg-alt);
+      border: 1px solid var(--border-line);
+      border-radius: var(--radius);
+      padding: 18px;
+      min-height: 420px;
+      overflow-y: auto;
+    }
+    .mine-detail .empty {
+      height: 100%;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 8px;
+      color: var(--text-3);
+      padding: 80px 20px;
+    }
+    .mine-detail .empty .ico {
+      font-size: 32px;
+      color: var(--gold-soft-2);
+    }
+    .mine-detail .empty .t {
+      font-size: 13px; font-weight: 500;
+      color: var(--text-2);
+    }
+    .mine-detail .empty .s {
+      font-size: 11.5px; color: var(--text-3);
+      text-align: center;
+    }
+    .mine-detail .h {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-line);
+    }
+    .mine-detail .h .name {
+      font-family: var(--font-serif);
+      font-size: 18px; font-weight: 600;
+      color: var(--text);
+      letter-spacing: -0.2px;
+    }
+    .mine-detail .h .size-pill {
+      font-size: 10.5px; font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--gold-soft);
+      color: var(--gold);
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      white-space: nowrap;
+      border: 1px solid var(--gold-soft-2);
+    }
+    .mine-detail .h .size-pill.large { background: var(--blue-soft); color: var(--blue); border-color: rgba(96,165,250,0.2); }
+    .mine-detail .h .size-pill.mid { background: var(--green-soft); color: var(--green); border-color: rgba(74,222,128,0.2); }
+    .mine-detail .h .size-pill.maint { background: var(--amber-soft); color: var(--amber); border-color: rgba(251,191,36,0.2); }
+    .mine-detail .h .size-pill.dev { background: var(--red-soft); color: var(--red); border-color: rgba(248,113,113,0.2); }
+    .mine-detail .row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border-line);
+      font-size: 12.5px;
+    }
+    .mine-detail .row:last-of-type { border-bottom: none; }
+    .mine-detail .row .k {
+      color: var(--text-3);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+    .mine-detail .row .v {
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-weight: 500;
+    }
+    .mine-detail .note {
+      margin-top: 12px;
+      padding: 12px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border-line);
+      border-radius: 6px;
+      font-size: 12px;
+      color: var(--text-2);
+      line-height: 1.6;
+    }
+    .mine-detail .close-btn {
+      position: absolute;
+      top: 10px; right: 10px;
+      width: 24px; height: 24px;
+      border: none; background: transparent;
+      color: var(--text-3);
+      cursor: pointer;
+      font-size: 16px;
+      border-radius: 4px;
+      transition: background .15s;
+    }
+    .mine-detail .close-btn:hover { background: var(--surface-2); color: var(--text); }
+    /* darken Leaflet tiles */
+    .leaflet-container { background: var(--bg-alt) !important; }
+    .leaflet-tile-pane { filter: var(--map-filter); }
+
+    /* ============================================================
+       Footer
+       ============================================================ */
+    footer {
+      border-top: 1px solid var(--border-line);
+      padding: 32px 28px;
+      max-width: 1440px; margin: 0 auto;
+      display: flex; flex-wrap: wrap; gap: 28px;
+      align-items: flex-start; justify-content: space-between;
+      font-size: 12px; color: var(--text-3);
+    }
+    footer .col h5 {
+      font-size: 11px; font-weight: 600; color: var(--text-2);
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      font-family: var(--font-mono);
+    }
+    footer .col p { line-height: 1.7; max-width: 320px; color: var(--text-3); }
+    footer .col .sources {
+      display: flex; flex-wrap: wrap; gap: 6px;
+    }
+    footer .col .sources span {
+      padding: 3px 9px;
+      background: var(--surface);
+      border: 1px solid var(--border-line);
+      border-radius: 4px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+    }
+
+    /* ============================================================
+       Chain view — 全链传导
+       ============================================================ */
+    .chain-card {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto 1fr;
+      gap: 0;
+      background: var(--surface);
+      border: 1px solid var(--border-line);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+    .chain-step {
+      padding: 24px;
+      display: flex; flex-direction: column;
+      gap: 16px;
+    }
+    .chain-step .cs-head {
+      display: flex; align-items: center; gap: 14px;
+    }
+    .chain-step .cs-num {
+      width: 36px; height: 36px;
+      border-radius: 8px;
+      background: var(--gold-soft);
+      color: var(--gold);
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--font-serif);
+      font-size: 18px; font-weight: 600;
+      border: 1px solid var(--gold-soft-2);
+    }
+    .chain-step .cs-t {
+      font-family: var(--font-serif);
+      font-size: 16px; font-weight: 600;
+      color: var(--text);
+    }
+    .chain-step .cs-s {
+      font-size: 11px; color: var(--text-3);
+      font-family: var(--font-mono);
+      margin-top: 2px;
+    }
+    .chain-step .cs-body {
+      display: flex; flex-direction: column;
+      gap: 10px;
+    }
+    .chain-step .cs-input label {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11px; color: var(--text-2);
+      margin-bottom: 4px;
+    }
+    .chain-step .cs-input label .hint {
+      font-size: 10px; color: var(--text-3);
+    }
+    .chain-step .cs-input .input-wrap {
+      position: relative;
+    }
+    .chain-step .cs-input input {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--border-line);
+      background: var(--bg-alt);
+      border-radius: 5px;
+      font-size: 13px; font-weight: 500;
+      color: var(--text);
+      font-family: var(--font-mono);
+      outline: none;
+      transition: all .15s;
+    }
+    .chain-step .cs-input input:focus {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px var(--gold-soft);
+    }
+    .chain-step .cs-input .unit {
+      position: absolute; right: 10px; top: 50%;
+      transform: translateY(-50%);
+      font-size: 10px; color: var(--text-3);
+      font-family: var(--font-mono);
+      pointer-events: none;
+    }
+    .chain-step .cs-input input { padding-right: 56px; }
+    .chain-step .cs-result {
+      margin-top: 8px;
+      padding: 14px 16px;
+      background: var(--bg-alt);
+      border: 1px solid var(--border-line);
+      border-radius: 8px;
+    }
+    .chain-step .cs-result .cs-k {
+      font-family: var(--font-mono);
+      font-size: 10px; color: var(--text-3);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+    }
+    .chain-step .cs-result .cs-v {
+      font-size: 22px; font-weight: 500;
+      color: var(--text);
+      letter-spacing: -0.3px;
+    }
+    .chain-step .cs-result .cs-formula {
+      font-size: 10.5px; color: var(--text-3);
+      margin-top: 6px;
+      font-family: var(--font-mono);
+    }
+    .chain-step .cs-result.featured {
+      background: linear-gradient(135deg, var(--gold-soft) 0%, transparent 100%);
+      border-color: var(--gold-soft-2);
+    }
+    .chain-step .cs-result.featured .cs-v { color: var(--gold); font-size: 26px; }
+    .chain-step .cs-result.featured .cs-k { color: var(--gold); }
+
+    .chain-arrow {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 0 12px;
+      color: var(--gold);
+      gap: 8px;
+    }
+    .chain-arrow .chain-coef {
+      display: flex; flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .chain-arrow .chain-coef .k {
+      font-family: var(--font-mono);
+      font-size: 9.5px; color: var(--text-3);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+    .chain-arrow .chain-coef .v {
+      font-size: 16px; font-weight: 500;
+      color: var(--gold);
+    }
+    .chain-arrow .chain-coef .s {
+      font-size: 9.5px; color: var(--text-3);
+      font-family: var(--font-mono);
+    }
+    @media (max-width: 1100px) {
+      .chain-card { grid-template-columns: 1fr; }
+      .chain-arrow { transform: rotate(90deg); padding: 12px 0; }
+    }
+
+    /* ============================================================
+       News — Timeline view
+       ============================================================ */
+    .news-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 20px;
+      gap: 16px;
+    }
+    .news-view-toggle {
+      display: flex; gap: 2px;
+      background: var(--bg-alt);
+      padding: 3px;
+      border: 1px solid var(--border-line);
+      border-radius: 6px;
+    }
+    .news-view-btn {
+      padding: 4px 12px;
+      font-size: 11.5px; font-weight: 500;
+      border: none; background: transparent;
+      color: var(--text-3);
+      border-radius: 4px;
+      transition: all .15s;
+      cursor: pointer;
+      font-family: var(--font-sans);
+    }
+    .news-view-btn:hover { color: var(--text); }
+    .news-view-btn.active {
+      background: var(--gold-soft);
+      color: var(--gold);
+    }
+    .timeline {
+      position: relative;
+      padding-left: 32px;
+    }
+    .timeline::before {
+      content: '';
+      position: absolute;
+      left: 12px; top: 0; bottom: 0;
+      width: 1px;
+      background: var(--border-line);
+    }
+    .timeline-item {
+      position: relative;
+      padding: 0 0 28px 0;
+    }
+    .timeline-item::before {
+      content: '';
+      position: absolute;
+      left: -26px; top: 6px;
+      width: 11px; height: 11px;
+      border-radius: 50%;
+      background: var(--bg);
+      border: 2px solid var(--gold);
+      box-shadow: 0 0 0 4px var(--gold-soft);
+    }
+    .timeline-item.policy::before { border-color: var(--gold); box-shadow: 0 0 0 4px var(--gold-soft); }
+    .timeline-item.market::before { border-color: var(--amber); box-shadow: 0 0 0 4px var(--amber-soft); }
+    .timeline-item.data::before { border-color: var(--blue); box-shadow: 0 0 0 4px var(--blue-soft); }
+    .timeline-item .tl-date {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--gold);
+      letter-spacing: 0.8px;
+      margin-bottom: 6px;
+    }
+    .timeline-item .tl-card {
+      background: var(--surface);
+      border: 1px solid var(--border-line);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      transition: transform .2s, border-color .2s;
+    }
+    .timeline-item .tl-card:hover {
+      transform: translateY(-1px);
+      border-color: var(--gold-soft-2);
+    }
+    .timeline-item .tl-card .head {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 8px;
+    }
+    .timeline-item .tl-card h4 {
+      font-size: 14px; font-weight: 600;
+      color: var(--text);
+      letter-spacing: -0.1px;
+    }
+    .timeline-item .tl-card p {
+      font-size: 12.5px; color: var(--text-2);
+      line-height: 1.6;
+    }
+    .timeline-item .tl-card .source {
+      font-family: var(--font-mono);
+      font-size: 10.5px; color: var(--text-3);
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-line);
+    }
+
+    /* ============================================================
+       Responsive
+       ============================================================ */
+    @media (max-width: 1100px) {
+      .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+      .kpi-strip .cell { border-right: none; border-bottom: 1px solid var(--border-line); }
+    }
+    @media (max-width: 1024px) {
+      .page-hero h1 { font-size: 38px; letter-spacing: -1px; }
+      .overview-hero h1 { font-size: 52px; }
+      .ticker .grid { grid-template-columns: repeat(3, 1fr); }
+      .ticker .item:nth-child(3n) { border-right: none; }
+      .calc-body { grid-template-columns: 1fr; }
+      .calc-inputs { border-right: none; border-bottom: 1px solid var(--border-line); }
+      .three-layer .chart-wrap { height: 160px; }
+      .mkt-grid { grid-template-columns: 1fr; }
+      .news-grid { grid-template-columns: 1fr 1fr; }
+      .price-row { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .nav .links { display: none; }
+      .page-hero { padding: 36px 20px 24px; }
+      .page-hero h1 { font-size: 30px; letter-spacing: -0.6px; }
+      .overview-hero { padding: 40px 20px 32px; }
+      .overview-hero h1 { font-size: 36px; letter-spacing: -0.8px; }
+      .kpi-strip { grid-template-columns: 1fr; }
+      main { padding: 24px 16px 40px; }
+      .ticker { padding: 0 16px; }
+      .ticker .grid { grid-template-columns: repeat(2, 1fr); }
+      .ticker .item { border-right: none; border-bottom: 1px solid var(--border-line); }
+      .insight-bar { grid-template-columns: 1fr; }
+      .insight-bar .cell { border-right: none; border-bottom: 1px solid var(--border-line); }
+      .insight-bar .cell:last-child { border-bottom: none; }
+      .news-grid { grid-template-columns: 1fr; }
+      .sec { margin-top: 36px; }
+      .sec-head h2 { font-size: 22px; }
+      .pred-bar { grid-template-columns: 1fr 1fr; }
+      .pred-bar .label { grid-column: 1 / -1; }
+      .pred-bar .note { grid-column: 1 / -1; max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ============================================================
+     Navigation
+     ============================================================ -->
+<nav class="nav">
+  <div class="inner">
+    <a href="#overview" class="brand" data-page="overview">
+      <div class="mark"></div>
+      <span class="name">钨粉估值</span>
+      <span class="sub">战略资源定价</span>
+    </a>
+    <div class="links">
+      <a href="#data" data-page="data">行情数据</a>
+      <a href="#calc" data-page="calc">估值计算器</a>
+      <a href="#structure" data-page="structure">市场结构</a>
+      <a href="#news" data-page="news">新闻政策</a>
+      <a href="#map" data-page="map">全球资源</a>
+    </div>
+    <div class="right">
+      <button class="theme-toggle" id="themeToggle" aria-label="切换主题" title="切换深色/浅色">
+        <!-- sun icon (shown in dark mode, click → light) -->
+        <svg class="icon sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+        </svg>
+        <!-- moon icon (shown in light mode, click → dark) -->
+        <svg class="icon moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+      <span class="live"><span class="dot"></span>数据更新 2026-06-10</span>
+    </div>
+  </div>
+</nav>
+
+<!-- ============================================================
+     PAGE · OVERVIEW (总览首页)
+     ============================================================ -->
+<section class="page active" id="page-overview" data-page="overview">
+  <div class="page-hero overview-hero">
+    <div class="eyebrow"><span class="dot"></span>从周期品到战略资源 · 估值逻辑重构</div>
+    <h1>钨粉估值<em>不再只是</em><br>APT + 加工费。</h1>
+    <p class="lede">
+      2025–2026 年，受开采指标收紧与中间品出口管制影响，钨产业链进入「战略资源定价」阶段。
+      挂牌价、预测价、成交价三者明显背离。本平台整合赣州钨协、长单与现货数据，
+      给出基于 <strong>耗用系数 1.416</strong> 的多层级估值区间。
+    </p>
+
+    <div class="kpi-strip">
+      <div class="cell featured">
+        <div class="k">中颗粒钨粉 · 综合估值</div>
+        <div class="v"><span id="heroEstimate">1,180 ~ 1,260</span><span class="u">元/kg</span></div>
+        <div class="delta up">↑ 反弹中 · 战略溢价主导</div>
+      </div>
+      <div class="cell">
+        <div class="k">当前 APT 现货</div>
+        <div class="v">80.0<span class="u">万元/吨</span></div>
+        <div class="delta up">↑ +4.0 日 · +19.4% 年初</div>
+      </div>
+      <div class="cell">
+        <div class="k">战略资源目录</div>
+        <div class="v">36<span class="u">种矿产</span></div>
+        <div class="delta flat">全链闭环 · 2026.6 实施</div>
+      </div>
+      <div class="cell">
+        <div class="k">耗用系数 k</div>
+        <div class="v">1.416<span class="u">t APT/t 粉</span></div>
+        <div class="delta flat">章源钨业 IPO · 行业基准</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 战略溢价走势 mini 图（KPI 行的展开 · 120% 细节） -->
+  <div style="max-width:1440px;margin:0 auto;padding:24px 28px 0;">
+    <div class="premium-card">
+      <div class="hd">
+        <div>
+          <div class="kicker" style="font-family:var(--font-mono);font-size:10.5px;color:var(--gold);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:4px;">STRATEGIC PREMIUM</div>
+          <div class="t">战略溢价走势 · 12 个月</div>
+        </div>
+        <div class="kpi-now">
+          <div class="k">当前溢价</div>
+          <div class="v"><span id="ovPremNow">+</span><span id="ovPremVal">80</span><span class="u">元/kg</span></div>
+        </div>
+      </div>
+      <div class="chart-wrap" style="position:relative;height:160px;"><canvas id="premiumChart"></canvas></div>
+      <div class="foot">
+        <div class="hint">公式：钨粉实际价 − (APT均价 × 14.16 + 加工费) · 反映挂牌–成交背离下的"战略钱"成分</div>
+        <div class="legend">
+          <span class="dot"></span>溢价正值 = 战略资源主导
+          <span class="dot neg"></span>溢价转负 = 需求转弱
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 行情 ticker 跟着总览走 -->
+  <div class="ticker">
+    <div class="grid">
+      <div class="item">
+        <span class="k">黑钨精矿 65%</span>
+        <span class="v">52.5<span class="u">万/标吨</span></span>
+        <span class="c up">+3.0</span>
+      </div>
+      <div class="item">
+        <span class="k">白钨精矿 65%</span>
+        <span class="v">52.4<span class="u">万/标吨</span></span>
+        <span class="c up">+3.0</span>
+      </div>
+      <div class="item featured">
+        <span class="k">APT ≥88.5% · 锚点</span>
+        <span class="v">80.0<span class="u">万/吨</span></span>
+        <span class="c up">+4.0</span>
+      </div>
+      <div class="item">
+        <span class="k">钨粉 ≥99.7%</span>
+        <span class="v">1,280<span class="u">元/kg</span></span>
+        <span class="c up">+50</span>
+      </div>
+      <div class="item">
+        <span class="k">碳化钨粉</span>
+        <span class="v">1,230<span class="u">元/kg</span></span>
+        <span class="c up">+50</span>
+      </div>
+      <div class="item">
+        <span class="k">欧洲 APT</span>
+        <span class="v">3,040<span class="u">$/mtu</span></span>
+        <span class="c up">+140</span>
+      </div>
+    </div>
+  </div>
+
+  <main>
+    <div class="sec">
+      <div class="sec-head">
+        <div class="title-group">
+          <div class="kicker"><span class="num">→</span> 进入各模块</div>
+          <h2>五个页面，从行情到全球矿点</h2>
+          <p>点击上方导航栏切换。每一页聚焦一个估值维度：实时行情 → 公式测算 → 行业格局 → 政策背景 → 资源地图。</p>
+        </div>
+      </div>
+
+      <!-- 入口卡片 — 120% 细节：用衬线 + 序号装饰 -->
+      <div class="mkt-grid" style="grid-template-columns: repeat(5, 1fr); gap: 12px;">
+        <a href="#data" data-page="data" class="mkt-card" style="text-decoration:none; cursor:pointer;">
+          <div class="kicker" style="font-family:var(--font-mono);font-size:10px;color:var(--gold);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:14px;">01 / Data</div>
+          <h3 style="font-family:var(--font-serif);font-size:18px;margin-bottom:8px;">行情数据</h3>
+          <p style="font-size:12px;color:var(--text-3);line-height:1.6;">挂牌 / 预测 / 现货 — 三层价格分别呈现</p>
+        </a>
+        <a href="#calc" data-page="calc" class="mkt-card" style="text-decoration:none; cursor:pointer;">
+          <div class="kicker" style="font-family:var(--font-mono);font-size:10px;color:var(--gold);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:14px;">02 / Calculator</div>
+          <h3 style="font-family:var(--font-serif);font-size:18px;margin-bottom:8px;">估值计算器</h3>
+          <p style="font-size:12px;color:var(--text-3);line-height:1.6;">公式法 + 三层价格区间 · 实时测算</p>
+        </a>
+        <a href="#structure" data-page="structure" class="mkt-card" style="text-decoration:none; cursor:pointer;">
+          <div class="kicker" style="font-family:var(--font-mono);font-size:10px;color:var(--gold);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:14px;">03 / Market</div>
+          <h3 style="font-family:var(--font-serif);font-size:18px;margin-bottom:8px;">市场结构</h3>
+          <p style="font-size:12px;color:var(--text-3);line-height:1.6;">储量 / 产量 / 需求 / 企业份额</p>
+        </a>
+        <a href="#news" data-page="news" class="mkt-card" style="text-decoration:none; cursor:pointer;">
+          <div class="kicker" style="font-family:var(--font-mono);font-size:10px;color:var(--gold);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:14px;">04 / News</div>
+          <h3 style="font-family:var(--font-serif);font-size:18px;margin-bottom:8px;">新闻政策</h3>
+          <p style="font-size:12px;color:var(--text-3);line-height:1.6;">2026 关键事件 · 战略资源背景</p>
+        </a>
+        <a href="#map" data-page="map" class="mkt-card" style="text-decoration:none; cursor:pointer;">
+          <div class="kicker" style="font-family:var(--font-mono);font-size:10px;color:var(--gold);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:14px;">05 / Global</div>
+          <h3 style="font-family:var(--font-serif);font-size:18px;margin-bottom:8px;">全球资源</h3>
+          <p style="font-size:12px;color:var(--text-3);line-height:1.6;">中国 51% 储量 / 80% 产量</p>
+        </a>
+      </div>
+    </div>
+  </main>
+</section>
+
+<!-- ============================================================
+     PAGE 1 · DATA
+     ============================================================ -->
+<section class="page" id="page-data" data-page="data">
+  <div class="page-hero">
+    <div class="breadcrumb">钨粉估值 / <span>01 / DATA</span></div>
+    <h1>挂牌、预测、成交 — <em>三层价格</em>分别呈现。</h1>
+    <p class="lede">
+      2026 年起，钨市场进入「报价中枢 / 协会预测 / 真实成交」三档背离阶段。
+      本页同时呈现 <strong>中钨在线日度现货</strong>、<strong>赣州钨协月度预测</strong> 与 <strong>大型钨企半月长单</strong>，
+      帮助判断价格区间与方向。
+    </p>
+  </div>
+
+  <main>
+    <!-- Section 1 — Price table -->
+    <section class="sec">
+      <div class="sec-head">
+        <div class="title-group">
+          <div class="kicker"><span class="num">01</span> 钨产品实时行情</div>
+          <h2>2026 年 6 月 10 日 · 现货与基准报价</h2>
+          <p>挂牌价反映市场报价中枢，预测价来自赣州钨协月度锚定，现货成交反映真实可执行价。2026 年 5 月起三者出现显著背离。</p>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <h3>2026-06-10 · 现货与基准报价</h3>
+          <div class="legend">
+            <span><span class="dot d-quote"></span>挂牌/现货</span>
+            <span><span class="dot d-pred"></span>预测/长单</span>
+          </div>
+        </div>
+        <table class="table">
+          <thead>
+            <tr>
+              <th>品种</th>
+              <th>规格</th>
+              <th>价格</th>
+              <th>日涨跌</th>
+              <th>较年初</th>
+              <th>近三月峰值</th>
+              <th>数据来源</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="name">黑钨精矿</td>
+              <td class="spec">≥65% WO₃</td>
+              <td class="num">52.5 万元/标吨</td>
+              <td class="up">+3.0</td>
+              <td class="up">+14.1%</td>
+              <td class="spec">85.0（3月）</td>
+              <td class="src">中钨在线</td>
+            </tr>
+            <tr>
+              <td class="name">白钨精矿</td>
+              <td class="spec">≥65% WO₃</td>
+              <td class="num">52.4 万元/标吨</td>
+              <td class="up">+3.0</td>
+              <td class="up">+14.2%</td>
+              <td class="spec">84.9（3月）</td>
+              <td class="src">中钨在线</td>
+            </tr>
+            <tr>
+              <td class="name">仲钨酸铵 APT</td>
+              <td class="spec">≥88.5% WO₃ · 产业链核心锚点</td>
+              <td class="num">80.0 万元/吨</td>
+              <td class="up">+4.0</td>
+              <td class="up">+19.4%</td>
+              <td class="spec">126.0（3月）</td>
+              <td class="src">中钨在线</td>
+            </tr>
+            <tr class="highlight">
+              <td class="name">钨粉</td>
+              <td class="spec">≥99.7% · 中颗粒（FSSS 3–5 μm）</td>
+              <td class="num">1,280 元/kg</td>
+              <td class="num">+50</td>
+              <td class="num">+18.5%</td>
+              <td class="num">2,000（3月）</td>
+              <td class="src">中钨在线</td>
+            </tr>
+            <tr>
+              <td class="name">碳化钨粉</td>
+              <td class="spec">≥99.7% · 2–10 μm</td>
+              <td class="num">1,230 元/kg</td>
+              <td class="up">+50</td>
+              <td class="up">+18.3%</td>
+              <td class="spec">1,940（3月）</td>
+              <td class="src">中钨在线</td>
+            </tr>
+            <tr>
+              <td class="name">钨铁</td>
+              <td class="spec">≥70% W</td>
+              <td class="num">78.0 万元/吨</td>
+              <td class="up">+2.0</td>
+              <td class="up">+20.0%</td>
+              <td class="spec">120.0（3月）</td>
+              <td class="src">中钨在线</td>
+            </tr>
+            <tr>
+              <td class="name">废钨棒材</td>
+              <td class="spec">W ≥85%</td>
+              <td class="num">810 元/kg</td>
+              <td class="up">+30</td>
+              <td class="up">+35.0%</td>
+              <td class="spec">1,320（3月）</td>
+              <td class="src">中钨在线</td>
+            </tr>
+            <tr>
+              <td class="name" style="color:var(--blue)">欧洲 APT</td>
+              <td class="spec">88.5% · CIF Rotterdam</td>
+              <td class="num" style="color:var(--blue);font-weight:600">3,000–3,180 美元/吨度</td>
+              <td class="up">+140</td>
+              <td class="up">+230%</td>
+              <td class="spec">3,500（3月）</td>
+              <td class="src" style="color:var(--blue);font-weight:500">Fastmarkets</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="insight-bar">
+        <div class="cell brand">
+          <span class="k">赣州钨协 6月预测</span>
+          <span class="v">钨粉 1,300 元/kg</span>
+        </div>
+        <div class="cell">
+          <span class="k">章源钨业 6月长单</span>
+          <span class="v">精矿 50.5 万 · APT 76 万</span>
+        </div>
+        <div class="cell">
+          <span class="k">战略资源目录</span>
+          <span class="v" style="font-family:var(--font-sans)">36 种矿产全链闭环</span>
+        </div>
+        <div class="cell">
+          <span class="src">数据更新 2026-06-10</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2 — Price chart -->
+    <section class="sec">
+      <div class="sec-head">
+        <div class="title-group">
+          <div class="kicker"><span class="num">02</span> 价格走势与预测</div>
+          <h2>2025-06 至 2026-06 · APT 与钨粉走势及 3 周外推</h2>
+          <p>2026 年 1–3 月链上三品种同步跳涨 40%+，5 月钨粉补跌而原料暂稳 — 战略资源定价下的"报价–要价–成交"背离。</p>
+        </div>
+      </div>
+      <div class="chart-panel">
+        <div class="hd">
+          <h3>APT / 钨粉 价格走势 + 预测区间</h3>
+          <div class="tabs">
+            <button class="active" data-range="3m" onclick="setChartRange('3m')">3个月</button>
+            <button data-range="6m" onclick="setChartRange('6m')">6个月</button>
+            <button data-range="1y" onclick="setChartRange('1y')">1年</button>
+            <button data-range="all" onclick="setChartRange('all')">全部</button>
+          </div>
+        </div>
+        <div class="chart-wrap"><canvas id="priceChart"></canvas></div>
+
+        <div class="pred-bar">
+          <span class="label">预测</span>
+          <div class="item brand">
+            <div class="v">1,320</div>
+            <div class="s">7日 · 元/kg</div>
+          </div>
+          <div class="item brand">
+            <div class="v">1,380</div>
+            <div class="s">15日 · 元/kg</div>
+          </div>
+          <div class="item up">
+            <div class="v">反弹中</div>
+            <div class="s">短期方向</div>
+          </div>
+          <div class="item">
+            <div class="v" style="font-size:14px">+2.1% / +5.4%</div>
+            <div class="s">7日 / 15日 涨幅</div>
+          </div>
+          <div class="note">基于 APT 传导 + 趋势外推<br>仅供决策参考</div>
+        </div>
+      </div>
+    </section>
+  </main>
+</section>
+
+<!-- ============================================================
+     PAGE 2 · CALCULATOR
+     ============================================================ -->
+<section class="page" id="page-calc" data-page="calc">
+  <div class="page-hero">
+    <div class="breadcrumb">钨粉估值 / <span>02 / CALCULATOR</span></div>
+    <h1>公式法 + 市场比价法 · <em>三层价格</em>区间。</h1>
+    <p class="lede">
+      核心公式 <code style="font-family:var(--font-mono);background:var(--bg-alt);padding:3px 8px;border-radius:4px;color:var(--gold);font-size:13px;border:1px solid var(--border-line)">P = APT × 1.416 + 加工费 + 战略溢价</code>。
+      同时输出挂牌、预测、成交三档估值，反映 2025–2026 背离行情。
+      调整参数即可实时看综合估值变化。
+    </p>
+  </div>
+
+  <main>
+    <section class="sec">
+      <div class="sec">
+        <div class="calc">
+          <div class="calc-head">
+            <span class="dot"></span>
+            <h3>估值参数 · 实时测算</h3>
+            <div class="mode-toggle">
+              <button class="mode-btn active" data-mode="formula">公式法</button>
+              <button class="mode-btn" data-mode="chain">全链传导</button>
+            </div>
+            <span class="formula" id="calcFormula">公式：<code>P(元/kg) = APT(万元/吨) × 14.16 + 加工费 + 战略溢价</code></span>
+          </div>
+          <div class="alert" id="alertBanner" data-mode="hidden">
+            <span class="icon" id="alertIcon">!</span>
+            <div class="body" id="alertBody"></div>
+            <button class="close" onclick="dismissAlert()" aria-label="关闭">×</button>
+          </div>
+          <div class="calc-body">
+            <div class="calc-inputs">
+              <div class="input-group">
+                <label>APT 现货价格 <span class="hint">行业核心锚点</span></label>
+                <div class="input-wrap">
+                  <input type="number" id="aptPrice" value="80" step="0.5">
+                  <span class="unit">万/吨</span>
+                </div>
+              </div>
+              <div class="input-group">
+                <label>APT 预测价 <span class="hint">赣州钨协 / 长单</span></label>
+                <div class="input-wrap">
+                  <input type="number" id="aptPred" value="76" step="0.5">
+                  <span class="unit">万/吨</span>
+                </div>
+              </div>
+              <div class="input-group">
+                <label>加工费 <span class="hint">还原 + 筛分 + 包装</span></label>
+                <div class="input-wrap">
+                  <input type="number" id="procFee" value="15" step="1">
+                  <span class="unit">元/kg</span>
+                </div>
+              </div>
+              <div class="input-group">
+                <label>战略溢价 <span class="hint">2025-26 紧平衡项</span></label>
+                <div class="row">
+                  <div class="input-wrap">
+                    <input type="number" id="premLow" value="20" step="1">
+                    <span class="unit">低 元/kg</span>
+                  </div>
+                  <div class="input-wrap">
+                    <input type="number" id="premHigh" value="80" step="1">
+                    <span class="unit">高 元/kg</span>
+                  </div>
+                </div>
+              </div>
+              <div class="input-group">
+                <label>毛利率 <span id="marginVal" class="mono">15</span>%</label>
+                <input type="range" id="margin" min="5" max="35" value="15" step="0.5">
+                <div class="range-meta"><span>5%</span><span>35%</span></div>
+              </div>
+            </div>
+
+            <div class="calc-outputs">
+              <div class="output-section">
+                <div class="heading">三层价格区间</div>
+                <div class="price-row">
+                  <div class="price-card brand">
+                    <div class="label"><span class="badge b-quote"></span>挂牌价</div>
+                    <div class="v" id="quoteResult">1,168</div>
+                    <div class="s">公式：APT 现货 × 14.16 + 加工费</div>
+                  </div>
+                  <div class="price-card">
+                    <div class="label"><span class="badge b-pred"></span>预测价</div>
+                    <div class="v" id="predResult">1,111</div>
+                    <div class="s">公式：APT 预测 × 14.16 + 加工 + 战略溢价低</div>
+                  </div>
+                  <div class="price-card">
+                    <div class="label"><span class="badge b-spot"></span>成交区间</div>
+                    <div class="v" id="spotResult">1,170 ~ 1,230</div>
+                    <div class="s">公式：预测价 ± 战略溢价区间</div>
+                  </div>
+                </div>
+
+                <div class="consolidated">
+                  <span class="dot"></span>
+                  <div class="main">
+                    <div class="k">综合估值 <span class="conf high" id="confBadge">置信度高</span></div>
+                    <div class="v"><span id="consolidatedLow">1,170</span> ~ <span id="consolidatedHigh">1,230</span><span class="u">元/kg</span></div>
+                  </div>
+                  <div class="desc" id="consolidatedDesc">三层价格交集 · 2025-05 平稳期拟合度 ±3%</div>
+                </div>
+
+                <div class="three-layer">
+                  <div class="hd">
+                    <h4>三层价格 · 历史走势</h4>
+                    <div class="legend">
+                      <span class="item"><span class="swatch s-quote"></span>挂牌</span>
+                      <span class="item"><span class="swatch s-pred"></span>预测</span>
+                      <span class="item"><span class="swatch s-spot"></span>成交区间</span>
+                    </div>
+                  </div>
+                  <div class="sub">基于历史 APT 走势 + 当前参数回算 · 反映"挂牌–预测–成交"三档背离</div>
+                  <div class="chart-wrap"><canvas id="threeLayerChart"></canvas></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 全链传导视图（仅切换到 chain 模式时显示） -->
+    <section class="sec" id="chainView" style="display:none;">
+      <div class="sec-head">
+        <div class="title-group">
+          <div class="kicker"><span class="num">→</span> 全链传导</div>
+          <h2>精矿 → APT → 钨粉 · 三步折算</h2>
+          <p>从上游钨精矿到下游钨粉，每一步的折算系数与加工费皆可调，实时联动公式法输出。</p>
+        </div>
+      </div>
+      <div class="chain-card">
+        <div class="chain-step" data-step="1">
+          <div class="cs-head">
+            <div class="cs-num">1</div>
+            <div>
+              <div class="cs-t">钨精矿</div>
+              <div class="cs-s">65% WO₃ · 标吨价</div>
+            </div>
+          </div>
+          <div class="cs-body">
+            <div class="cs-input">
+              <label>吨度价 <span class="hint">元/吨度</span></label>
+              <div class="input-wrap">
+                <input type="number" id="chainConcentratePrice" value="1600" step="50">
+                <span class="unit">元/吨度</span>
+              </div>
+            </div>
+            <div class="cs-input">
+              <label>品位 <span class="hint">WO₃ %</span></label>
+              <div class="input-wrap">
+                <input type="number" id="chainConcentrateGrade" value="65" step="0.5">
+                <span class="unit">%</span>
+              </div>
+            </div>
+            <div class="cs-result">
+              <div class="cs-k">精矿标吨价</div>
+              <div class="cs-v mono" id="chainResult1">10.4 万元/标吨</div>
+              <div class="cs-formula">公式：吨度价 × 品位 × 10</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chain-arrow">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 10h10M11 6l4 4-4 4"/>
+          </svg>
+          <div class="chain-coef">
+            <span class="k">折算系数</span>
+            <span class="v mono">× 1.37</span>
+            <span class="s">65% 精矿→APT · 1/0.73</span>
+          </div>
+        </div>
+
+        <div class="chain-step" data-step="2">
+          <div class="cs-head">
+            <div class="cs-num">2</div>
+            <div>
+              <div class="cs-t">仲钨酸铵 APT</div>
+              <div class="cs-s">88.5% WO₃ · 产业链核心锚点</div>
+            </div>
+          </div>
+          <div class="cs-body">
+            <div class="cs-input">
+              <label>湿法冶炼费 <span class="hint">元/吨 APT</span></label>
+              <div class="input-wrap">
+                <input type="number" id="chainSmeltFee" value="30000" step="1000">
+                <span class="unit">元/吨</span>
+              </div>
+            </div>
+            <div class="cs-input">
+              <label>损耗率 <span class="hint">%</span></label>
+              <div class="input-wrap">
+                <input type="number" id="chainSmeltLoss" value="5" step="0.5">
+                <span class="unit">%</span>
+              </div>
+            </div>
+            <div class="cs-result">
+              <div class="cs-k">APT 出厂价</div>
+              <div class="cs-v mono" id="chainResult2">14.2 万元/吨</div>
+              <div class="cs-formula">公式：(精矿价 + 冶炼费) / (1 − 损耗率)</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chain-arrow">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 10h10M11 6l4 4-4 4"/>
+          </svg>
+          <div class="chain-coef">
+            <span class="k">耗用系数</span>
+            <span class="v mono">× 14.16</span>
+            <span class="s">APT→钨粉 · 1.416 × 10</span>
+          </div>
+        </div>
+
+        <div class="chain-step" data-step="3">
+          <div class="cs-head">
+            <div class="cs-num">3</div>
+            <div>
+              <div class="cs-t">钨粉</div>
+              <div class="cs-s">99.7% W · ≥ 中颗粒</div>
+            </div>
+          </div>
+          <div class="cs-body">
+            <div class="cs-input">
+              <label>还原加工费 <span class="hint">元/kg</span></label>
+              <div class="input-wrap">
+                <input type="number" id="chainReductFee" value="15" step="1">
+                <span class="unit">元/kg</span>
+              </div>
+            </div>
+            <div class="cs-input">
+              <label>战略溢价 <span class="hint">元/kg · 2025-26 紧平衡</span></label>
+              <div class="input-wrap">
+                <input type="number" id="chainStrategicPrem" value="80" step="5">
+                <span class="unit">元/kg</span>
+              </div>
+            </div>
+            <div class="cs-result featured">
+              <div class="cs-k">钨粉综合估值</div>
+              <div class="cs-v mono" id="chainResult3">1,499 元/kg</div>
+              <div class="cs-formula">公式：APT × 14.16 + 加工费 + 战略溢价</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</section>
+
+<!-- ============================================================
+     PAGE 3 · MARKET STRUCTURE
+     ============================================================ -->
+<section class="page" id="page-structure" data-page="structure">
+  <div class="page-hero">
+    <div class="breadcrumb">钨粉估值 / <span>03 / MARKET</span></div>
+    <h1>储量、产量、需求、企业份额 — <em>四张图</em>看清格局。</h1>
+    <p class="lede">
+      中国控制全球约 <strong>80% 产量</strong>与 <strong>51% 储量</strong>，下游硬质合金占需求 58%。
+      资源高度集中，定价权集中，战略资源定价逻辑由此而来。
+    </p>
+  </div>
+
+  <main>
+    <section class="sec">
+      <div class="sec-head">
+        <div class="title-group">
+          <div class="kicker"><span class="num">04</span> 市场结构</div>
+          <h2>全球钨产业链格局一览</h2>
+          <p>从上游矿产储量，到中游产量，再到下游需求结构与国内企业份额。</p>
+        </div>
+      </div>
+      <div class="mkt-grid">
+        <div class="mkt-card">
+          <div class="hd"><h3>全球储量分布</h3></div>
+          <div class="sub">按 W 金属含量 · 万吨</div>
+          <div class="chart-box"><canvas id="reservesChart"></canvas></div>
+        </div>
+        <div class="mkt-card">
+          <div class="hd"><h3>各国年产量</h3></div>
+          <div class="sub">2023–2024 区间 · 万吨</div>
+          <div class="chart-box"><canvas id="productionChart"></canvas></div>
+        </div>
+        <div class="mkt-card">
+          <div class="hd"><h3>下游需求结构</h3></div>
+          <div class="sub">硬质合金主导 · 占 58%</div>
+          <div class="chart-box"><canvas id="demandChart"></canvas></div>
+        </div>
+        <div class="mkt-card">
+          <div class="hd"><h3>主要钨粉企业份额</h3></div>
+          <div class="sub">国内市场 · 集中度持续提升</div>
+          <div class="chart-box"><canvas id="competitionChart"></canvas></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</section>
+
+<!-- ============================================================
+     PAGE 4 · NEWS
+     ============================================================ -->
+<section class="page" id="page-news" data-page="news">
+  <div class="page-hero">
+    <div class="breadcrumb">钨粉估值 / <span>04 / NEWS</span></div>
+    <h1>2026 关键事件 · <em>战略资源定价</em>背景。</h1>
+    <p class="lede">
+      《矿产资源法实施条例》正式施行，钨等 <strong>36 种矿产</strong>进入国家级战略目录，
+      开采指标连年偏紧。本页梳理 2026 年关键政策与市场事件。
+    </p>
+  </div>
+
+  <main>
+    <section class="sec">
+      <div class="sec-head">
+        <div class="title-group">
+          <div class="kicker"><span class="num">05</span> 新闻与政策</div>
+          <h2>2026 关键事件清单</h2>
+          <p>从 6 月最新市场动态到年初出口管制，回看一年来钨产业链的政策脉络。</p>
+        </div>
+        <div class="news-view-toggle">
+          <button class="news-view-btn active" data-view="grid">▦ 网格</button>
+          <button class="news-view-btn" data-view="timeline">◷ 时间线</button>
+        </div>
+      </div>
+      <div class="news-grid" id="newsGrid">
+        <article class="news-card" data-type="market" data-date="2026-06-10">
+          <div class="top">
+            <span class="pill market">市场</span>
+            <span class="date">2026-06-10</span>
+          </div>
+          <h4>中钨在线：钨精矿稳健运行，废钨博弈升温</h4>
+          <p>钨精矿持货商惜售看涨，APT 随原料坚挺上行，废钨回收商跟风囤货，若政策松动可能出现快速回落。</p>
+          <div class="source">中钨在线 / 同花顺</div>
+        </article>
+        <article class="news-card" data-type="market" data-date="2026-06-08">
+          <div class="top">
+            <span class="pill market">市场</span>
+            <span class="date">2026-06-08</span>
+          </div>
+          <h4>中钨在线：钨精矿与 APT 坚挺上行</h4>
+          <p>黑钨精矿 65% 报 52.5 万元/标吨，APT 零单逐步逼近 80 万元/吨，海外询盘活跃，欧洲 APT 溢价维持高位。</p>
+          <div class="source">中钨在线 / 东方财富</div>
+        </article>
+        <article class="news-card" data-type="policy" data-date="2026-06">
+          <div class="top">
+            <span class="pill policy">政策</span>
+            <span class="date">2026-06</span>
+          </div>
+          <h4>《矿产资源法实施条例》正式施行</h4>
+          <p>钨等 36 种矿产列入国家级战略性矿产资源目录，实行全链条闭环管理：开采总量控制、出口许可、战略储备三位一体。</p>
+          <div class="source">Mysteel 解读</div>
+        </article>
+        <article class="news-card" data-type="policy" data-date="2026-01">
+          <div class="top">
+            <span class="pill policy">政策</span>
+            <span class="date">2026-01</span>
+          </div>
+          <h4>商务部一号公告：强化钨制品出口管制</h4>
+          <p>25 种核心钨产品纳入出口许可管理，实行"一单一证"，出口结构从初级冶炼品向高技术深加工制品转型。</p>
+          <div class="source">商务部</div>
+        </article>
+        <article class="news-card" data-type="data" data-date="2026-03">
+          <div class="top">
+            <span class="pill data">数据</span>
+            <span class="date">2026-03</span>
+          </div>
+          <h4>钨价 3 月达历史峰值</h4>
+          <p>65% 黑钨精矿强势上涨至 104.5 万元/吨（3月上旬高点），较 2025 年初涨幅高达 633%。供给端刚性约束主导"易涨难跌"。</p>
+          <div class="source">中钨在线 / SMM</div>
+        </article>
+        <article class="news-card" data-type="policy" data-date="2026-03">
+          <div class="top">
+            <span class="pill policy">政策</span>
+            <span class="date">2026-03</span>
+          </div>
+          <h4>"十五五"规划：钨钼钒钛等战略矿产统一规划</h4>
+          <p>对钨等战略矿产实行开采总量控制指标连年偏紧、新矿权审批上收至自然资源部，产业集中度将持续提升。</p>
+          <div class="source">Mysteel</div>
+        </article>
+      </div>
+      <div class="timeline" id="newsTimeline" style="display:none;"></div>
+    </section>
+  </main>
+</section>
+
+<!-- ============================================================
+     PAGE 5 · GLOBAL MAP
+     ============================================================ -->
+<section class="page" id="page-map" data-page="map">
+  <div class="page-hero">
+    <div class="breadcrumb">钨粉估值 / <span>05 / GLOBAL</span></div>
+    <h1>全球主要钨矿分布 · <em>资源高度集中</em>。</h1>
+    <p class="lede">
+      中国占储量 <strong>51%</strong>、产量 <strong>80%+</strong>。
+      中国大湖塘、朱溪为世界级超大型钨矿，海外 Nui Phao（越南）、Mittersill（奥地利）为重要供应源。
+    </p>
+  </div>
+
+  <main>
+    <section class="sec">
+      <div class="sec-head">
+        <div class="title-group">
+          <div class="kicker"><span class="num">06</span> 全球主要钨矿分布</div>
+          <h2>中国主导 + 海外补充</h2>
+          <p>主要在产与开发中矿山 · 圆点大小代表规模 · 点击查看详情。</p>
+        </div>
+      </div>
+      <div class="map-card">
+        <div class="hd" style="margin-bottom:12px;">
+          <h3>全球钨矿分布图</h3>
+          <div class="map-filters" id="mapFilters">
+            <button class="map-chip active" data-filter="all">全部</button>
+            <button class="map-chip" data-filter="中国">中国</button>
+            <button class="map-chip" data-filter="海外">海外</button>
+            <button class="map-chip" data-filter="超大型">超大型</button>
+            <button class="map-chip" data-filter="大型">大型</button>
+            <button class="map-chip" data-filter="中型">中型</button>
+          </div>
+        </div>
+        <div class="sub" style="margin-bottom:12px;">
+          <span id="mapCount">9</span> 个主要在产与开发中矿山 · 圆点大小代表规模 · 点击矿点查看详情
+        </div>
+        <div class="map-layout">
+          <div class="map-wrap" id="map"></div>
+          <aside class="mine-detail" id="mineDetail">
+            <div class="empty">
+              <div class="ico">⛏</div>
+              <div class="t">点击地图上的矿点</div>
+              <div class="s">查看储量 / 所有者 / 年产量 / 备注</div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+  </main>
+</section>
+
+<footer>
+  <div class="col">
+    <h5>研究方法</h5>
+    <p>估值模型基于 APT 成本传导（耗用系数 1.416）、赣州钨协锚定、市场比价三种方法，三层价格区间反映 2025–2026 战略资源定价背景下的挂牌–预测–成交背离。</p>
+  </div>
+  <div class="col">
+    <h5>数据来源</h5>
+    <div class="sources">
+      <span>赣州钨业协会</span>
+      <span>中钨在线</span>
+      <span>Mysteel</span>
+      <span>SMM</span>
+      <span>Fastmarkets</span>
+      <span>USGS</span>
+      <span>章源钨业 IPO</span>
+    </div>
+  </div>
+  <div class="col">
+    <h5>免责声明</h5>
+    <p>本页数据为研究演示用途，最后更新 2026 年 6 月 10 日 · 仅供决策参考，不构成交易建议。</p>
+  </div>
+</footer>
+
+<!-- ============================================================
+     Scripts
+     ============================================================ -->
+<script>
+/* ============================================================
+   SPA Page Routing — click nav, switch page, update URL hash
+   ============================================================ */
+const VALID_PAGES = ['overview', 'data', 'calc', 'structure', 'news', 'map'];
+
+/* ============================================================
+   Theme — dark/light 切换 · localStorage 持久化
+   ============================================================ */
+function getThemeColors() {
+  const s = getComputedStyle(document.documentElement);
+  return {
+    gold: s.getPropertyValue('--gold').trim(),
+    gold2: s.getPropertyValue('--gold-2').trim(),
+    gold3: s.getPropertyValue('--gold-3').trim(),
+    blue: s.getPropertyValue('--blue').trim(),
+    green: s.getPropertyValue('--green').trim(),
+    amber: s.getPropertyValue('--amber').trim(),
+    red: s.getPropertyValue('--red').trim(),
+    gray: s.getPropertyValue('--text-3').trim(),
+    purple: s.getPropertyValue('--blue').trim(),  // reuse blue
+    cyan: s.getPropertyValue('--green').trim(),  // reuse green
+    pink: s.getPropertyValue('--red').trim(),    // reuse red
+    lime: s.getPropertyValue('--amber').trim(),  // reuse amber
+    text: s.getPropertyValue('--text').trim(),
+    text3: s.getPropertyValue('--text-3').trim(),
+    tick: s.getPropertyValue('--chart-tick').trim(),
+    legend: s.getPropertyValue('--chart-legend').trim(),
+    grid: s.getPropertyValue('--chart-grid').trim(),
+    bg: s.getPropertyValue('--bg').trim(),
+    surface: s.getPropertyValue('--surface').trim(),
+  };
+}
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  localStorage.setItem('钨粉-theme', theme);
+  // Repaint all chart.js instances to pick up new colors
+  redrawAllCharts();
+  // Repaint leaflet markers (color & stroke)
+  redrawMineMarkers();
+}
+
+function redrawAllCharts() {
+  // Save current priceChart range, then rebuild all
+  const currentRange = priceChartRange;
+  if (priceChart) { priceChart.destroy(); priceChart = null; }
+  if (threeLayerChart) { threeLayerChart.destroy(); threeLayerChart = null; }
+  if (premiumChart) { premiumChart.destroy(); premiumChart = null; }
+  // Drop tracked chart instances (they are destroyed)
+  __allCharts.length = 0;
+
+  buildPriceChart(currentRange);
+  buildPremiumChart();
+  // Recalc to repopulate threeLayerChart with fresh data
+  if (typeof calcValuation === 'function') calcValuation();
+  // Rebuild market charts
+  rebuildMarketCharts();
+}
+
+function rebuildMarketCharts() {
+  const c = tc();
+  // Destroy existing market charts first (avoid canvas reuse error)
+  ['reservesChart', 'productionChart', 'demandChart', 'competitionChart'].forEach(id => {
+    const existing = Chart.getChart(id);
+    if (existing) existing.destroy();
+  });
+  __allCharts.push(new Chart(document.getElementById('reservesChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['中国', '俄罗斯', '澳大利亚', '巴西', '玻利维亚', '越南', '其他'],
+      datasets: [{ data: [51, 6.7, 3.5, 1.7, 0.7, 0.7, 35.7], backgroundColor: [c.gold, c.blue, c.green, c.amber, c.red, c.purple, c.gray], borderWidth: 2, borderColor: c.surface }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '62%',
+      plugins: {
+        legend: { position: 'bottom', labels: { padding: 8, font: { size: 11 }, usePointStyle: true, pointStyle: 'circle', color: c.legend } },
+        datalabels: { color: c.bg, font: { weight: 600, size: 11 }, formatter: v => v + '%' }
+      }
+    }
+  }));
+  __allCharts.push(new Chart(document.getElementById('productionChart'), {
+    type: 'bar',
+    data: {
+      labels: ['中国', '越南', '俄罗斯', '玻利维亚', '卢旺达', '布隆迪', '奥地利', '葡萄牙', '巴西'],
+      datasets: [{ label: '年产量（万吨）', data: [6.5, 4.8, 2.8, 1.4, 1.1, 0.9, 0.8, 0.7, 0.6], backgroundColor: [c.gold, c.blue, c.green, c.amber, c.red, c.purple, c.cyan, c.pink, c.gray], borderRadius: 4 }]
+    },
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, datalabels: { display: false } },
+      scales: { x: { grid: { display: false }, ticks: { font: { size: 10.5 }, color: c.legend } }, y: { beginAtZero: true, title: { display: true, text: '万吨', font: { size: 10.5 }, color: c.legend }, grid: { color: c.grid }, ticks: { color: c.tick } } }
+    }
+  }));
+  __allCharts.push(new Chart(document.getElementById('demandChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['硬质合金', '特种钢和合金', '钨化学品', '钨金属制品', '其他'],
+      datasets: [{ data: [58, 18, 12, 8, 4], backgroundColor: [c.gold, c.blue, c.green, c.amber, c.gray], borderWidth: 2, borderColor: c.surface }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '62%',
+      plugins: {
+        legend: { position: 'bottom', labels: { padding: 8, font: { size: 11 }, usePointStyle: true, pointStyle: 'circle', color: c.legend } },
+        datalabels: { color: c.bg, font: { weight: 600, size: 11 }, formatter: v => v + '%' }
+      }
+    }
+  }));
+  __allCharts.push(new Chart(document.getElementById('competitionChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['厦门钨业', '章源钨业', '中钨高新', '江钨集团', '株洲硬质合金', '其他'],
+      datasets: [{ data: [28, 18, 15, 12, 10, 17], backgroundColor: [c.gold, c.blue, c.green, c.amber, c.red, c.gray], borderWidth: 2, borderColor: c.surface }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '62%',
+      plugins: {
+        legend: { position: 'bottom', labels: { padding: 8, font: { size: 11 }, usePointStyle: true, pointStyle: 'circle', color: c.legend } },
+        datalabels: { color: c.bg, font: { weight: 600, size: 11 }, formatter: v => v + '%' }
+      }
+    }
+  }));
+}
+
+// Init theme from storage or system preference
+(function initTheme() {
+  let saved = localStorage.getItem('钨粉-theme');
+  if (!saved) {
+    saved = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  }
+  document.documentElement.setAttribute('data-theme', saved);
+})();
+
+// Wire up toggle
+document.getElementById('themeToggle').addEventListener('click', () => {
+  const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+  applyTheme(cur === 'dark' ? 'light' : 'dark');
+});
+
+function showPage(page) {
+  if (!VALID_PAGES.includes(page)) page = 'overview';
+  // Hide all pages
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  // Show target
+  const target = document.getElementById('page-' + page);
+  if (target) target.classList.add('active');
+  // Update nav active state
+  document.querySelectorAll('.nav .links a').forEach(a => {
+    a.classList.toggle('active', a.dataset.page === page);
+  });
+  // Update URL hash without scroll
+  if (location.hash.replace('#','') !== page) {
+    history.pushState(null, '', '#' + page);
+  }
+  // Reset scroll to top of page
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  // Resize charts/maps after switch (Leaflet + Chart.js)
+  setTimeout(() => {
+    if (typeof priceChart !== 'undefined' && priceChart) priceChart.resize();
+    if (typeof threeLayerChart !== 'undefined' && threeLayerChart) threeLayerChart.resize();
+    if (window.__map) window.__map.invalidateSize();
+  }, 50);
+}
+
+// Intercept all nav link clicks
+document.querySelectorAll('[data-page]').forEach(el => {
+  el.addEventListener('click', function(e) {
+    e.preventDefault();
+    const page = this.dataset.page;
+    showPage(page);
+  });
+});
+
+// Browser back/forward
+window.addEventListener('popstate', () => {
+  showPage(location.hash.replace('#','') || 'overview');
+});
+
+// Initial page from hash
+showPage(location.hash.replace('#','') || 'overview');
+
+/* ============================================================
+   Valuation Calculator — fixed formula (k = 1.416)
+   ============================================================ */
+let currentMode = 'normal';
+function dismissAlert() {
+  const a = document.getElementById('alertBanner');
+  a.classList.remove('show', 'warn', 'danger', 'info');
+  a.dataset.mode = 'hidden';
+}
+function showAlert(mode, icon, html) {
+  const a = document.getElementById('alertBanner');
+  if (a.dataset.mode === mode) return;
+  a.classList.remove('warn', 'danger', 'info');
+  a.classList.add(mode === 'broken' ? 'danger' : mode === 'reverse' ? 'warn' : 'info');
+  a.classList.add('show');
+  a.dataset.mode = mode;
+  document.getElementById('alertIcon').textContent = icon;
+  document.getElementById('alertBody').innerHTML = html;
+}
+
+function calcValuation() {
+  const aptPrice   = parseFloat(document.getElementById('aptPrice').value)  || 0;
+  const aptPred    = parseFloat(document.getElementById('aptPred').value)   || 0;
+  const procFee    = parseFloat(document.getElementById('procFee').value)   || 0;
+  const premLow    = parseFloat(document.getElementById('premLow').value)   || 0;
+  const premHigh   = parseFloat(document.getElementById('premHigh').value)  || 0;
+  const margin     = parseFloat(document.getElementById('margin').value)    || 0;
+
+  const k = 1.416;
+  const aptCostSpot = aptPrice * 10 * k;
+  const aptCostPred = aptPred  * 10 * k;
+
+  const quote = aptCostSpot + procFee;
+  const pred = aptCostPred + procFee + premLow;
+  const spotLow  = aptCostPred + procFee + premLow;
+  const spotHigh = aptCostPred + procFee + premHigh;
+
+  let low, high, mode;
+  if (quote <= spotHigh) {
+    low = quote; high = spotHigh; mode = 'normal';
+  } else if (spotHigh >= spotLow) {
+    low = spotLow; high = quote; mode = 'reverse';
+  } else {
+    low = quote; high = quote + premHigh; mode = 'broken';
+  }
+
+  document.getElementById('quoteResult').textContent = Math.round(quote);
+  document.getElementById('predResult').textContent  = Math.round(pred);
+  document.getElementById('spotResult').textContent  =
+    Math.round(spotLow) + ' ~ ' + Math.round(spotHigh);
+
+  document.getElementById('consolidatedLow').textContent  = Math.round(low);
+  document.getElementById('consolidatedHigh').textContent = Math.round(high);
+  const spread = (high - low) / low;
+  const conf = document.getElementById('confBadge');
+  const desc = document.getElementById('consolidatedDesc');
+  if (mode === 'broken') {
+    conf.className = 'conf low'; conf.textContent = '需校准';
+    desc.textContent = '参数配置异常，建议核减加工费或战略溢价';
+  } else if (spread < 0.05) {
+    conf.className = 'conf high'; conf.textContent = '置信度高';
+    desc.textContent = '三层价格高度收敛 · 区间紧';
+  } else if (spread < 0.15) {
+    conf.className = 'conf mid'; conf.textContent = '置信度中';
+    desc.textContent = '挂牌–成交小幅背离 · 区间合理';
+  } else if (mode === 'reverse') {
+    conf.className = 'conf mid'; conf.textContent = '成本倒挂';
+    desc.textContent = '成交区间下穿成本线 · 下游接受度不足';
+  } else {
+    conf.className = 'conf low'; conf.textContent = '分歧大';
+    desc.textContent = '挂牌–成交显著背离 · 战略溢价主导定价';
+  }
+
+  const heroText = Math.round(low) + ' ~ ' + Math.round(high);
+  const heroEl = document.getElementById('heroEstimate');
+  if (heroEl) heroEl.textContent = heroText;
+
+  if (mode === 'broken') {
+    showAlert('broken', '!', '<strong>参数配置异常</strong> — 当前输入下挂牌价 &gt; 成交上限，建议核减加工费或重新评估战略溢价区间');
+  } else if (mode === 'reverse') {
+    const gap = Math.round(quote - spotHigh);
+    showAlert('reverse', '⚠', '<strong>成本倒挂</strong> — 成交区间上界低于挂牌价 <strong>' + gap + ' 元/kg</strong>，下游接受度不足，关注硬质合金厂订单情况');
+  } else if (spread >= 0.15) {
+    showAlert('info', 'i', '<strong>分歧扩大</strong> — 挂牌–成交区间 ' + Math.round(spread * 100) + '% · 战略溢价主导定价，建议跟踪赣州钨协下月预测与中钨在线日度报价');
+  } else {
+    dismissAlert();
+  }
+
+  currentMode = mode;
+  updateThreeLayerChart(quote, pred, spotLow, spotHigh, mode);
+}
+
+document.querySelectorAll('.calc input').forEach(el => {
+  el.addEventListener('input', function() {
+    if (this.id === 'margin') document.getElementById('marginVal').textContent = this.value;
+    calcValuation();
+  });
+});
+
+/* ============================================================
+   Calc mode toggle — 公式法 / 全链传导
+   ============================================================ */
+let __calcMode = 'formula';
+function setCalcMode(mode) {
+  __calcMode = mode;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  const formula = document.getElementById('calcFormula');
+  if (mode === 'formula') {
+    document.getElementById('chainView').style.display = 'none';
+    if (formula) formula.innerHTML = '公式：<code>P(元/kg) = APT(万元/吨) × 14.16 + 加工费 + 战略溢价</code>';
+  } else {
+    document.getElementById('chainView').style.display = 'block';
+    if (formula) formula.innerHTML = '公式：<code>精矿 → APT → 钨粉 · 逐级折算</code>';
+    calcChain();
+  }
+}
+document.querySelectorAll('.mode-btn').forEach(b => {
+  b.addEventListener('click', () => setCalcMode(b.dataset.mode));
+});
+
+/* Chain calculation — 精矿 → APT → 钨粉 三步折算 */
+function calcChain() {
+  const concPrice  = parseFloat(document.getElementById('chainConcentratePrice').value) || 0;  // 元/吨度
+  const concGrade  = parseFloat(document.getElementById('chainConcentrateGrade').value) || 0;  // %
+  const smeltFee   = parseFloat(document.getElementById('chainSmeltFee').value) || 0;          // 元/吨 APT
+  const smeltLoss  = parseFloat(document.getElementById('chainSmeltLoss').value) || 0;          // %
+  const reductFee  = parseFloat(document.getElementById('chainReductFee').value) || 0;         // 元/kg
+  const prem       = parseFloat(document.getElementById('chainStrategicPrem').value) || 0;     // 元/kg
+
+  // Step 1: 精矿标吨 = 吨度价 × 品位 × 10
+  const concWan = (concPrice * concGrade * 10) / 10000;  // 万元/标吨
+  document.getElementById('chainResult1').textContent = concWan.toFixed(1) + ' 万元/标吨';
+
+  // Step 2: APT = (精矿价 + 冶炼费) / (1 - 损耗率)
+  const concYuanPerTon = concPrice * concGrade * 10;  // 元/标吨
+  const aptWanPerTon = (concYuanPerTon + smeltFee) / (1 - smeltLoss / 100) / 10000;
+  document.getElementById('chainResult2').textContent = aptWanPerTon.toFixed(1) + ' 万元/吨';
+
+  // Step 3: 钨粉 = APT × 14.16 + 加工费 + 战略溢价
+  const wpPrice = aptWanPerTon * 14.16 + reductFee + prem;
+  document.getElementById('chainResult3').textContent = Math.round(wpPrice).toLocaleString() + ' 元/kg';
+}
+
+// Wire up chain inputs
+['chainConcentratePrice','chainConcentrateGrade','chainSmeltFee','chainSmeltLoss','chainReductFee','chainStrategicPrem']
+  .forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', calcChain);
+  });
+
+/* ============================================================
+   Three-layer mini-chart
+   ============================================================ */
+let threeLayerChart;
+function updateThreeLayerChart(quote, pred, spotLow, spotHigh, mode) {
+  const histLabels = ['2025-06','2025-08','2025-10','2025-12','2026-01','2026-02','2026-03','2026-04','2025-05','2026-06'];
+  const histApt =    [23,    26,     35,     50,     67,     97,     140,    130,    68,     80];
+
+  const k = 1.416;
+  const procFeeNow = parseFloat(document.getElementById('procFee').value) || 0;
+  const premLowNow = parseFloat(document.getElementById('premLow').value) || 0;
+  const premHighNow = parseFloat(document.getElementById('premHigh').value) || 0;
+
+  const quoteHist = histApt.map(v => v * 10 * k + procFeeNow);
+  const predHist  = histApt.map(v => v * 10 * k + procFeeNow + premLowNow);
+  const spotLowHist  = histApt.map(v => v * 10 * k + procFeeNow + premLowNow);
+  const spotHighHist = histApt.map(v => v * 10 * k + procFeeNow + premHighNow);
+
+  if (threeLayerChart) threeLayerChart.destroy();
+
+  const ctx = document.getElementById('threeLayerChart');
+  if (!ctx) return;
+  const c2 = tc();
+
+  threeLayerChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: histLabels,
+      datasets: [
+        { label: '挂牌价', data: quoteHist, borderColor: c2.gold, backgroundColor: c2.goldFill, borderWidth: 1.5, fill: false, tension: 0.3, pointRadius: 2, pointBackgroundColor: c2.gold },
+        { label: '预测价', data: predHist, borderColor: c2.blue, backgroundColor: hexToRgba(c2.blue, 0.05), borderWidth: 1.5, borderDash: [4, 3], fill: false, tension: 0.3, pointRadius: 2, pointBackgroundColor: c2.blue },
+        { label: '成交区间上界', data: spotHighHist, borderColor: hexToRgba(c2.green, 0.25), backgroundColor: c2.greenArea, borderWidth: 0, fill: '+1', pointRadius: 0, tension: 0.3 },
+        { label: '成交区间下界', data: spotLowHist, borderColor: hexToRgba(c2.green, 0.4), backgroundColor: c2.greenArea, borderWidth: 1.5, fill: false, pointRadius: 2, pointBackgroundColor: c2.green, tension: 0.3 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        datalabels: { display: false },
+        tooltip: {
+          backgroundColor: c2.bg,
+          titleColor: c2.text, bodyColor: c2.text3,
+          padding: 8, cornerRadius: 6,
+          titleFont: { weight: 600, size: 11 },
+          bodyFont: { size: 11 },
+          filter: item => item.dataset.label && !item.dataset.label.includes('上界') && !item.dataset.label.includes('下界')
+        }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 10 }, color: c2.tick } },
+        y: {
+          beginAtZero: false,
+          grid: { color: c2.grid },
+          ticks: { font: { size: 10 }, color: c2.tick, callback: v => v >= 1000 ? (v/1000).toFixed(1) + 'k' : v }
+        }
+      }
+    }
+  });
+  __allCharts.push(threeLayerChart);
+}
+
+/* ============================================================
+   Charts — colors read from CSS vars (re-read on theme switch)
+   ============================================================ */
+Chart.defaults.font.family = "'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif";
+Chart.defaults.color = '#8a8578';   // overridden by getThemeColors()
+Chart.defaults.borderColor = 'rgba(212, 168, 87, 0.08)';
+Chart.register(ChartDataLabels);
+
+// Track all chart instances for re-paint
+const __allCharts = [];
+
+function hexToRgba(hex, alpha) {
+  const h = hex.replace('#','');
+  const r = parseInt(h.substring(0,2), 16);
+  const g = parseInt(h.substring(2,4), 16);
+  const b = parseInt(h.substring(4,6), 16);
+  return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
+}
+
+// Get theme-aware palette
+function tc() {
+  const c = getThemeColors();
+  Chart.defaults.color = c.legend;
+  Chart.defaults.borderColor = c.grid;
+  return {
+    gold: c.gold, blue: c.blue, green: c.green, amber: c.amber, red: c.red,
+    gray: c.gray, purple: c.blue, cyan: c.green, pink: c.red, lime: c.amber,
+    text: c.text, text3: c.text3, tick: c.tick, legend: c.legend, grid: c.grid,
+    bg: c.bg, surface: c.surface,
+    // helpers
+    goldFill: hexToRgba(c.gold, 0.05), greenFill: hexToRgba(c.green, 0.05),
+    greenArea: hexToRgba(c.green, 0.06), greenEdge: hexToRgba(c.green, 0.2),
+  };
+}
+
+/* ─── Price Data ─── */
+const priceLabels = ['2025-06','2025-07','2025-08','2025-09','2025-10','2025-11','2025-12',
+  '2026-01','2026-02','2026-03','2026-04','2026-05','2026-06'];
+const aptPrices =   [23, 24, 26, 29, 35, 42, 50, 67, 97, 140, 130, 68, 80];
+const wpPrices =    [360, 380, 410, 460, 560, 680, 820, 1150, 1630, 2200, 1850, 1120, 1280];
+
+let priceChart;
+let priceChartRange = '3m';
+function buildPriceChart(range) {
+  priceChartRange = range;
+  const c = tc();
+  let labels, apt, wp, pred, predU, predL;
+  if (range === '3m') {
+    const idx = priceLabels.indexOf('2026-03');
+    labels = priceLabels.slice(idx); apt = aptPrices.slice(idx); wp = wpPrices.slice(idx);
+    const lastWp = wp[wp.length-1];
+    labels = labels.concat(['+1周','+2周','+3周']);
+    pred  = [lastWp, lastWp*1.03, lastWp*1.07, lastWp*1.09];
+    predU = [lastWp*1.04, lastWp*1.09, lastWp*1.13, lastWp*1.17];
+    predL = [lastWp*0.96, lastWp*0.98, lastWp*1.01, lastWp*1.02];
+  } else if (range === '6m') {
+    const idx = priceLabels.indexOf('2026-01');
+    labels = priceLabels.slice(idx); apt = aptPrices.slice(idx); wp = wpPrices.slice(idx);
+    const lastWp = wp[wp.length-1];
+    labels = labels.concat(['+1周','+2周','+3周']);
+    pred  = [lastWp, lastWp*1.03, lastWp*1.07, lastWp*1.09];
+    predU = [lastWp*1.04, lastWp*1.09, lastWp*1.13, lastWp*1.17];
+    predL = [lastWp*0.96, lastWp*0.98, lastWp*1.01, lastWp*1.02];
+  } else if (range === '1y') {
+    const idx = priceLabels.indexOf('2025-06');
+    labels = priceLabels.slice(idx); apt = aptPrices.slice(idx); wp = wpPrices.slice(idx);
+    const lastWp = wp[wp.length-1];
+    labels = labels.concat(['+1周','+2周','+3周']);
+    pred  = [lastWp, lastWp*1.03, lastWp*1.07, lastWp*1.09];
+    predU = [lastWp*1.04, lastWp*1.09, lastWp*1.13, lastWp*1.17];
+    predL = [lastWp*0.96, lastWp*0.98, lastWp*1.01, lastWp*1.02];
+  } else {
+    const allLabels = ['2014','2015','2016','2017','2018','2019','2020','2021','2022','2023','2024','2025-06','2025-12','2026-01','2026-02','2026-03','2026-04','2026-05','2026-06','+1周','+2周','+3周'];
+    const allApt =    [18,   10,   11,   13,   15,   14,   12,   16,   18,   20,   23,   23,   50,   67,   97,   140,  130,   68,   80, null, null, null];
+    const allWp =     [290,  160,  175,  205,  230,  220,  195,  250,  280,  320,  360,  360,  820,  1150, 1630, 2200, 1850, 1120, 1280, 1320, 1360, 1400];
+    const allPred =   [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 1280, 1320, 1360, 1400];
+    const allPredU =  [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 1330, 1390, 1440, 1500];
+    const allPredL =  [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 1230, 1250, 1280, 1300];
+    labels = allLabels; apt = allApt; wp = allWp; pred = allPred; predU = allPredU; predL = allPredL;
+  }
+
+  if (priceChart) priceChart.destroy();
+
+  const datasets = [
+    { label: 'APT 价格（万元/吨）', data: apt, borderColor: c.gold, backgroundColor: c.goldFill, borderWidth: 2, fill: true, tension: 0.35, pointRadius: 2.5, pointBackgroundColor: c.gold, pointBorderColor: c.bg, pointBorderWidth: 1.5, yAxisID: 'y1' },
+    { label: '钨粉 实际价（元/kg）', data: wp, borderColor: c.green, backgroundColor: c.greenFill, borderWidth: 2.5, fill: true, tension: 0.35, pointRadius: 2.5, pointBackgroundColor: c.green, pointBorderColor: c.bg, pointBorderWidth: 1.5, yAxisID: 'y' },
+    { label: '预测区间（上限）', data: predU, borderColor: c.greenEdge, backgroundColor: c.greenArea, borderWidth: 0, pointRadius: 0, fill: '+2', yAxisID: 'y' },
+    { label: '钨粉 预测价', data: pred, borderColor: c.green, borderDash: [6, 4], borderWidth: 2, pointRadius: 4, pointStyle: 'rectRot', pointBackgroundColor: c.green, fill: false, tension: 0.3, yAxisID: 'y' },
+    { label: '预测区间（下限）', data: predL, borderColor: c.greenEdge, backgroundColor: c.greenArea, borderWidth: 0, pointRadius: 0, fill: false, yAxisID: 'y' }
+  ];
+
+  priceChart = new Chart(document.getElementById('priceChart'), {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          position: 'top', align: 'end',
+          labels: {
+            font: { size: 11, weight: 500 },
+            usePointStyle: true,
+            pointStyle: 'circle',
+            padding: 12,
+            color: c.legend,
+            filter: item => !item.text.includes('上限') && !item.text.includes('下限')
+          }
+        },
+        datalabels: { display: false },
+        tooltip: {
+          backgroundColor: c.bg,
+          titleColor: c.text, bodyColor: c.text3,
+          padding: 10, cornerRadius: 6,
+          titleFont: { weight: 600, size: 12 },
+          bodyFont: { size: 11.5 },
+          boxPadding: 4
+        }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 10.5 }, color: c.tick } },
+        y: {
+          position: 'left',
+          title: { display: true, text: '钨粉 元/kg', font: { size: 10.5, weight: 500 }, color: c.legend },
+          beginAtZero: false,
+          grid: { color: c.grid },
+          ticks: { font: { size: 10.5 }, color: c.tick }
+        },
+        y1: {
+          position: 'right',
+          title: { display: true, text: 'APT 万元/吨', font: { size: 10.5, weight: 500 }, color: c.legend },
+          grid: { drawOnChartArea: false },
+          ticks: { font: { size: 10.5 }, color: c.tick }
+        }
+      }
+    }
+  });
+  __allCharts.push(priceChart);
+}
+function setChartRange(range) {
+  document.querySelectorAll('.chart-panel .tabs button').forEach(b => b.classList.remove('active'));
+  document.querySelector('.chart-panel .tabs button[data-range="' + range + '"]').classList.add('active');
+  buildPriceChart(range);
+}
+buildPriceChart('3m');
+
+/* ─── Market charts ─── */
+const c0 = tc();
+__allCharts.push(new Chart(document.getElementById('reservesChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['中国', '俄罗斯', '澳大利亚', '巴西', '玻利维亚', '越南', '其他'],
+    datasets: [{
+      data: [51, 6.7, 3.5, 1.7, 0.7, 0.7, 35.7],
+      backgroundColor: [c0.gold, c0.blue, c0.green, c0.amber, c0.red, c0.purple, c0.gray],
+      borderWidth: 2, borderColor: c0.surface,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false, cutout: '62%',
+    plugins: {
+      legend: { position: 'bottom', labels: { padding: 8, font: { size: 11 }, usePointStyle: true, pointStyle: 'circle', color: c0.legend } },
+      datalabels: { color: c0.bg, font: { weight: 600, size: 11 }, formatter: v => v + '%' }
+    }
+  }
+}));
+
+__allCharts.push(new Chart(document.getElementById('productionChart'), {
+  type: 'bar',
+  data: {
+    labels: ['中国', '越南', '俄罗斯', '玻利维亚', '卢旺达', '布隆迪', '奥地利', '葡萄牙', '巴西'],
+    datasets: [{
+      label: '年产量（万吨）',
+      data: [6.5, 4.8, 2.8, 1.4, 1.1, 0.9, 0.8, 0.7, 0.6],
+      backgroundColor: [c0.gold, c0.blue, c0.green, c0.amber, c0.red, c0.purple, c0.cyan, c0.pink, c0.gray],
+      borderRadius: 4,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      datalabels: { display: false }
+    },
+    scales: {
+      x: { grid: { display: false }, ticks: { font: { size: 10.5 }, color: c0.legend } },
+      y: { beginAtZero: true, title: { display: true, text: '万吨', font: { size: 10.5 }, color: c0.legend }, grid: { color: c0.grid }, ticks: { color: c0.tick } }
+    }
+  }
+}));
+
+__allCharts.push(new Chart(document.getElementById('demandChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['硬质合金', '特种钢和合金', '钨化学品', '钨金属制品', '其他'],
+    datasets: [{
+      data: [58, 18, 12, 8, 4],
+      backgroundColor: [c0.gold, c0.blue, c0.green, c0.amber, c0.gray],
+      borderWidth: 2, borderColor: c0.surface,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false, cutout: '62%',
+    plugins: {
+      legend: { position: 'bottom', labels: { padding: 8, font: { size: 11 }, usePointStyle: true, pointStyle: 'circle', color: c0.legend } },
+      datalabels: { color: c0.bg, font: { weight: 600, size: 11 }, formatter: v => v + '%' }
+    }
+  }
+}));
+
+__allCharts.push(new Chart(document.getElementById('competitionChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['厦门钨业', '章源钨业', '中钨高新', '江钨集团', '株洲硬质合金', '其他'],
+    datasets: [{
+      data: [28, 18, 15, 12, 10, 17],
+      backgroundColor: [c0.gold, c0.blue, c0.green, c0.amber, c0.red, c0.gray],
+      borderWidth: 2, borderColor: c0.surface,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false, cutout: '62%',
+    plugins: {
+      legend: { position: 'bottom', labels: { padding: 8, font: { size: 11 }, usePointStyle: true, pointStyle: 'circle', color: c0.legend } },
+      datalabels: { color: c0.bg, font: { weight: 600, size: 11 }, formatter: v => v + '%' }
+    }
+  }
+}));
+
+/* Initialize calculator */
+try { calcValuation(); } catch (e) { console.warn("Calc init:", e.message); }
+
+/* ============================================================
+   Map
+   ============================================================ */
+const map = L.map('map', { scrollWheelZoom: false }).setView([30, 0], 2);
+window.__map = map;
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap contributors',
+  maxZoom: 18
+}).addTo(map);
+
+const mines = [
+  { name: '大湖塘钨矿',  coords: [29.7, 115.8], country: '中国', size: '超大型',  reserves: '136 万吨 WO₃', owner: '江西钨业',       output: '8,500 t/年', note: '世界级超大型钨矿 · 朱溪-大湖塘成矿带' },
+  { name: '朱溪钨矿',    coords: [29.2, 117.8], country: '中国', size: '超大型',  reserves: '344 万吨 WO₃', owner: '朱溪矿业',       output: '6,200 t/年', note: '2016 年探明 · 单矿资源量刷新世界纪录' },
+  { name: '柿竹园',      coords: [25.8, 113.0], country: '中国', size: '大型',    reserves: '70 万吨 WO₃',  owner: '湖南柿竹园有色', output: '5,800 t/年', note: '钨钼铋多金属共生矿 · 综合利用典型' },
+  { name: '行洛坑',      coords: [26.2, 116.6], country: '中国', size: '大型',    reserves: '45 万吨 WO₃',  owner: '宁化行洛坑钨业', output: '4,200 t/年', note: '闽西大型黑钨矿' },
+  { name: 'Nui Phao',    coords: [21.5, 105.8], country: '越南', size: '大型',    reserves: '52 万吨 WO₃',  owner: 'Masan Resources', output: '3,500 t/年', note: '中国外最大钨铜氟多金属矿之一' },
+  { name: 'Mittersill',  coords: [47.2, 12.8],  country: '奥地利', size: '中型',  reserves: '18 万吨 WO₃',  owner: 'Wolfram Bergbau', output: '1,500 t/年', note: '欧洲唯一在产大型钨矿' },
+  { name: 'Panasqueira', coords: [40.2, -7.8], country: '葡萄牙', size: '中型',  reserves: '21 万吨 WO₃',  owner: 'Almonty Industries', output: '1,200 t/年', note: '百年老矿 · 黑钨为主' },
+  { name: 'Hemerdon',    coords: [50.5, -4.0],  country: '英国', size: '维护中', reserves: '36 万吨 WO₃',  owner: 'Tungsten West',   output: '—',         note: '2019 投产 · 2022 维护 · 计划 2026 复产' },
+  { name: 'Sangdong',    coords: [37.3, 128.9], country: '韩国', size: '开发中', reserves: '50 万吨 WO₃',  owner: 'Almonty Industries', output: '—',         note: '原 1992 停产 · 2024 复产建设' }
+];
+
+const sizeRadius = { '超大型': 13, '大型': 10, '中型': 7, '维护中': 5, '开发中': 5 };
+
+// Track mine markers for redraw
+const __mineMarkers = [];
+let __activeFilter = 'all';
+let __selectedMine = null;
+
+function mineColor(m) {
+  const c = getThemeColors();
+  if (m.country === '中国') return c.gold;
+  if (m.size === '大型' || m.size === '超大型') return c.blue;
+  return c.amber;
+}
+
+function matchesFilter(m, f) {
+  if (f === 'all') return true;
+  if (f === '中国') return m.country === '中国';
+  if (f === '海外') return m.country !== '中国';
+  return m.size === f;
+}
+
+function renderMineMarkers() {
+  const stroke = getThemeColors().bg;
+  __mineMarkers.forEach(m => m.remove());
+  __mineMarkers.length = 0;
+  let visible = 0;
+  mines.forEach(m => {
+    if (!matchesFilter(m, __activeFilter)) return;
+    visible++;
+    const radius = sizeRadius[m.size] || 6;
+    const marker = L.circleMarker(m.coords, {
+      radius: m === __selectedMine ? radius + 3 : radius,
+      fillColor: mineColor(m),
+      color: m === __selectedMine ? getThemeColors().gold : stroke,
+      weight: m === __selectedMine ? 3 : 2.5,
+      opacity: 1,
+      fillOpacity: 0.9
+    })
+      .addTo(map)
+      .on('click', () => selectMine(m));
+    __mineMarkers.push(marker);
+  });
+  // Update count
+  const cnt = document.getElementById('mapCount');
+  if (cnt) cnt.textContent = visible;
+}
+
+function selectMine(m) {
+  __selectedMine = m;
+  renderMineMarkers();
+  // Fly to mine
+  map.flyTo(m.coords, Math.max(map.getZoom(), 4), { duration: 0.6 });
+  // Update detail panel
+  const panel = document.getElementById('mineDetail');
+  if (!panel) return;
+  const sizePillCls = m.size === '大型' ? 'large' : m.size === '中型' ? 'mid' : m.size === '维护中' ? 'maint' : m.size === '开发中' ? 'dev' : '';
+  panel.innerHTML =
+    '<div style="position:relative;">' +
+      '<button class="close-btn" onclick="closeMineDetail()" aria-label="关闭">×</button>' +
+      '<div class="h">' +
+        '<div class="name">' + m.name + '</div>' +
+        '<span class="size-pill ' + sizePillCls + '">' + m.size + '</span>' +
+      '</div>' +
+      '<div class="row"><span class="k">国家</span><span class="v">' + m.country + '</span></div>' +
+      '<div class="row"><span class="k">储量</span><span class="v">' + m.reserves + '</span></div>' +
+      '<div class="row"><span class="k">所有者</span><span class="v">' + m.owner + '</span></div>' +
+      '<div class="row"><span class="k">年产量</span><span class="v">' + m.output + '</span></div>' +
+      '<div class="row"><span class="k">坐标</span><span class="v">' + m.coords[0].toFixed(1) + '°, ' + m.coords[1].toFixed(1) + '°</span></div>' +
+      '<div class="note">' + m.note + '</div>' +
+    '</div>';
+}
+
+function closeMineDetail() {
+  __selectedMine = null;
+  renderMineMarkers();
+  document.getElementById('mineDetail').innerHTML =
+    '<div class="empty">' +
+      '<div class="ico">⛏</div>' +
+      '<div class="t">点击地图上的矿点</div>' +
+      '<div class="s">查看储量 / 所有者 / 年产量 / 备注</div>' +
+    '</div>';
+}
+
+function redrawMineMarkers() {
+  renderMineMarkers();
+}
+
+// Wire up filter chips
+document.querySelectorAll('#mapFilters .map-chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('#mapFilters .map-chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    __activeFilter = chip.dataset.filter;
+    __selectedMine = null;
+    closeMineDetail();
+    renderMineMarkers();
+  });
+});
+
+/* ============================================================
+   News view toggle — 网格 / 时间线
+   ============================================================ */
+function setNewsView(view) {
+  document.querySelectorAll('.news-view-btn').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+  const grid = document.getElementById('newsGrid');
+  const timeline = document.getElementById('newsTimeline');
+  if (view === 'grid') {
+    grid.style.display = '';
+    timeline.style.display = 'none';
+  } else {
+    grid.style.display = 'none';
+    timeline.style.display = 'block';
+    renderTimeline();
+  }
+}
+
+function renderTimeline() {
+  const grid = document.getElementById('newsGrid');
+  const timeline = document.getElementById('newsTimeline');
+  const items = Array.from(grid.querySelectorAll('.news-card'));
+  // Sort by date desc
+  items.sort((a, b) => (b.dataset.date || '').localeCompare(a.dataset.date || ''));
+  timeline.innerHTML = items.map(card => {
+    const type = card.dataset.type || 'market';
+    const date = card.dataset.date || '';
+    const title = card.querySelector('h4').textContent;
+    const desc  = card.querySelector('p').textContent;
+    const source = card.querySelector('.source').textContent;
+    const pillText = type === 'policy' ? '政策' : type === 'data' ? '数据' : '市场';
+    return `
+      <div class="timeline-item ${type}">
+        <div class="tl-date">${date} · ${pillText}</div>
+        <div class="tl-card">
+          <div class="head"><h4>${title}</h4></div>
+          <p>${desc}</p>
+          <div class="source">${source}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+document.querySelectorAll('.news-view-btn').forEach(b => {
+  b.addEventListener('click', () => setNewsView(b.dataset.view));
+});
+
+const legend = L.control({ position: 'bottomright' });
+legend.onAdd = function() {
+  const div = L.DomUtil.create('div', '');
+  const c = getThemeColors();
+  div.style.cssText = 'background:' + c.surface + ';padding:10px 12px;border-radius:6px;box-shadow:0 0 0 1px ' + c.grid + ',0 4px 12px rgba(0,0,0,0.25);font-family:Inter,sans-serif;font-size:11.5px;line-height:1.8;color:' + c.text3;
+  div.innerHTML =
+    '<div style="font-weight:600;margin-bottom:4px;color:' + c.text + '">钨矿规模</div>' +
+    '<div><span style="display:inline-block;width:9px;height:9px;background:' + c.gold + ';border-radius:50%;margin-right:6px;vertical-align:middle"></span>中国矿山</div>' +
+    '<div><span style="display:inline-block;width:9px;height:9px;background:' + c.blue + ';border-radius:50%;margin-right:6px;vertical-align:middle"></span>海外大型</div>' +
+    '<div><span style="display:inline-block;width:9px;height:9px;background:' + c.amber + ';border-radius:50%;margin-right:6px;vertical-align:middle"></span>中型 / 其他</div>';
+  return div;
+};
+legend.addTo(map);
+
+// Initial mine marker render
+renderMineMarkers();
+
+setTimeout(() => map.invalidateSize(), 100);
+
+/* ============================================================
+   Overview — 战略溢价走势 mini chart
+   ============================================================ */
+let premiumChart;
+function buildPremiumChart() {
+  if (premiumChart) premiumChart.destroy();
+  const c = tc();
+  // 12 个月战略溢价（估算）· 2025-06 → 2026-06
+  // 公式近似：钨粉实际价 - (APT 万/吨 × 14.16 + 加工费 15)
+  const labels = ['2025-06','2025-07','2025-08','2025-09','2025-10','2025-11','2025-12','2026-01','2026-02','2026-03','2026-04','2026-05','2026-06'];
+  const apt    = [23,24,26,29,35,42,50,67,97,140,130,68,80];
+  const wp     = [360,380,410,460,560,680,820,1150,1630,2200,1850,1120,1280];
+  const procFee = 15;
+  const premium = labels.map((_, i) => Math.round(wp[i] - apt[i] * 14.16 - procFee));
+
+  // 更新 KPI 大数字
+  const lastPrem = premium[premium.length - 1];
+  document.getElementById('ovPremVal').textContent = Math.abs(lastPrem);
+  document.getElementById('ovPremNow').textContent = lastPrem >= 0 ? '+' : '−';
+  document.getElementById('ovPremNow').style.color = lastPrem >= 0 ? c.gold : c.red;
+
+  premiumChart = new Chart(document.getElementById('premiumChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: '战略溢价',
+          data: premium,
+          borderColor: c.gold,
+          backgroundColor: function(context) {
+            const chart = context.chart;
+            const {ctx, chartArea} = chart;
+            if (!chartArea) return c.goldFill;
+            const grad = ctx.createLinearGradient(0, chartArea.bottom, 0, chartArea.top);
+            grad.addColorStop(0, hexToRgba(c.gold, 0.0));
+            grad.addColorStop(1, hexToRgba(c.gold, 0.35));
+            return grad;
+          },
+          borderWidth: 2,
+          fill: true,
+          tension: 0.35,
+          pointRadius: 3,
+          pointBackgroundColor: c.gold,
+          pointBorderColor: c.bg,
+          pointBorderWidth: 1.5
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        datalabels: { display: false },
+        tooltip: {
+          backgroundColor: c.bg,
+          titleColor: c.text, bodyColor: c.text3,
+          padding: 8, cornerRadius: 6,
+          callbacks: { label: ctx => '战略溢价 ' + (ctx.parsed.y >= 0 ? '+' : '−') + Math.abs(ctx.parsed.y) + ' 元/kg' }
+        }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 10 }, color: c.tick } },
+        y: {
+          grid: { color: c.grid, drawTicks: false },
+          ticks: { font: { size: 10 }, color: c.tick, callback: v => (v >= 0 ? '+' : '') + v }
+        }
+      }
+    }
+  });
+  __allCharts.push(premiumChart);
+}
+buildPremiumChart();
+</script>
+
+</body>
+</html>

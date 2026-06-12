@@ -331,12 +331,12 @@
         <div class="row">
           <div class="input-group">
             <label for="aptPrice">APT 价格</label>
-            <input type="number" id="aptPrice" value="20.5" step="0.1">
-            <div class="input-suffix">万元 / 吨</div>
+            <input type="number" id="aptPrice" value="76" step="0.5">
+            <div class="input-suffix">万元 / 吨 · 赣州钨协6月预测价</div>
           </div>
           <div class="input-group">
             <label for="procFee">加工费</label>
-            <input type="number" id="procFee" value="35" step="1">
+            <input type="number" id="procFee" value="50" step="1">
             <div class="input-suffix">元 / 公斤</div>
           </div>
         </div>
@@ -389,9 +389,9 @@
     <div class="section-title"><span class="num">1</span> 市场关键指标</div>
     <div class="metrics-grid">
       <div class="metric-card">
-        <div class="num">20.5</div>
+        <div class="num" id="metricAptPrice">76</div>
         <div class="label">APT 当前价格</div>
-        <div class="footnote">万元 / 吨 · 2026年5月</div>
+        <div class="footnote">万元 / 吨 · 2026年6月赣州钨协预测价</div>
       </div>
       <div class="metric-card">
         <div class="num">82%</div>
@@ -464,7 +464,7 @@
 
 <footer>
   <p>数据来源：USGS Mineral Commodity Summaries (2024-2025)、BGS、ITIA、各公司年报</p>
-  <p>最后更新：2026年5月 · 钨粉估值分析平台 · 仅供参考，不构成投资建议</p>
+  <p>最后更新：2026年6月9日 · 钨粉估值分析平台 · 仅供参考，不构成投资建议</p>
 </footer>
 
 <script>
@@ -495,6 +495,9 @@ function calcValuation() {
   const conHigh = Math.min(costPrice, marketHigh);
   const valid = conLow <= conHigh;
 
+  // Update metric card to match
+  document.getElementById('metricAptPrice').textContent = aptPrice.toFixed(1);
+
   // Update DOM
   document.getElementById('costResult').textContent = Math.round(costPrice);
   document.getElementById('marketResult').textContent = `${Math.round(marketLow)} ~ ${Math.round(marketHigh)}`;
@@ -509,8 +512,8 @@ function calcValuation() {
     document.querySelector('.method-consolidated .desc').textContent = '加权平均估值（模型分歧较大）';
   }
 
-  // Range bars (relative to 0-500 range)
-  const pct = val => Math.min(100, Math.max(2, val / 500 * 100));
+  // Range bars (relative to 0-2500 range)
+  const pct = val => Math.min(100, Math.max(2, val / 2500 * 100));
   document.getElementById('costBar').style.width = pct(costPrice) + '%';
   document.getElementById('marketBar').style.width = pct((marketLow + marketHigh) / 2) + '%';
 }
@@ -538,26 +541,43 @@ const colorBlue = '#2d6a9f';
 const colorOrange = '#e67e22';
 const colors = [colorBlue, '#4a90c4', '#6bb3e0', colorOrange, '#f39c12', '#27ae60', '#8e44ad', '#bdc3c7'];
 
-// Price Chart
-new Chart(document.getElementById('priceChart'), {
+// Price Chart — international APT (USD/mtu) + domestic APT (万元/吨)
+const priceCtx = document.getElementById('priceChart');
+const priceChart = new Chart(priceCtx, {
   type: 'line',
   data: {
-    labels: ['2010','2011','2015','2016','2018','2019','2020','2021','2022','2023','2024'],
+    labels: ['2010','2011','2015','2016','2018','2019','2020','2021','2022','2023','2024','2025','2026-06'],
     datasets: [{
-      label: 'APT 价格（美元/吨度）',
-      data: [350,400,150,180,250,300,200,250,280,350,380],
+      label: 'APT 国际价（美元/吨度）',
+      data: [350,400,150,180,250,300,200,250,280,350,380,550,1000],
       borderColor: colorBlue,
       backgroundColor: 'rgba(45,106,159,0.08)',
       borderWidth: 2.5,
       fill: true,
       tension: 0.4,
       pointRadius: 3,
-      pointBackgroundColor: colorBlue
+      pointBackgroundColor: colorBlue,
+      yAxisID: 'y',
+    }, {
+      label: 'APT 国内价（万元/吨）',
+      data: [15,18,8,9,12,14,10,13,15,19,21,45,76],
+      borderColor: colorOrange,
+      backgroundColor: 'rgba(230,126,34,0.06)',
+      borderWidth: 2,
+      borderDash: [5, 3],
+      fill: false,
+      tension: 0.4,
+      pointRadius: 3,
+      pointBackgroundColor: colorOrange,
+      yAxisID: 'y1',
     }]
   },
   options: { ...chartOpts,
-    plugins: { legend: { display: false }, datalabels: { display: false } },
-    scales: { y: { beginAtZero: false, title: { display: true, text: '美元 / 吨度' } } }
+    plugins: { legend: { position: 'top', labels: { font: { size: 11 } } }, datalabels: { display: false } },
+    scales: {
+      y: { position: 'left', title: { display: true, text: '美元 / 吨度' } },
+      y1: { position: 'right', title: { display: true, text: '万元 / 吨' }, grid: { drawOnChartArea: false } },
+    }
   }
 });
 
